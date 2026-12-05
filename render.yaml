@@ -2,6 +2,7 @@ services:
   - type: web
     name: school-clinic-system
     runtime: node
+    plan: free
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /login
@@ -10,9 +11,3 @@ services:
         value: 24.19.0
       - key: SESSION_SECRET
         generateValue: true
-      - key: DB_PATH
-        value: /var/data/clinic.sqlite
-    disk:
-      name: clinic-data
-      mountPath: /var/data
-      sizeGB: 1
