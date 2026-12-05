@@ -1,0 +1,17 @@
+<%- include('../partials/header') %>
+<div class="page-heading"><h1>Monthly Reports</h1>
+  <form method="get" action="/reports"><label>Month <input type="month" name="month" value="<%= month %>"></label><button type="submit">Filter</button></form>
+</div>
+<div class="grid four">
+  <article class="card"><h2>Appointments</h2><strong><%= stats.appointments %></strong></article>
+  <article class="card"><h2>Walk-ins</h2><strong><%= stats.walkIns %></strong></article>
+  <article class="card"><h2>Consultations</h2><strong><%= stats.consultations %></strong></article>
+  <article class="card"><h2>Dispensed records</h2><strong><%= stats.dispensing %></strong></article>
+</div>
+<section class="card">
+  <h2>Frequently reported reasons</h2>
+  <% if (!reasons.length) { %><p>No appointment reasons recorded for this month.</p><% } else { %>
+  <table><thead><tr><th>Reason</th><th>Count</th></tr></thead><tbody><% reasons.forEach(r => { %><tr><td><%= r.reason %></td><td><%= r.count %></td></tr><% }) %></tbody></table>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

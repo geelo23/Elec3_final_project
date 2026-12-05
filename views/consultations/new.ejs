@@ -1,0 +1,16 @@
+<%- include('../partials/header') %>
+<section class="card narrow">
+  <h1>New Consultation</h1>
+  <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+  <form method="post" action="/consultations">
+    <label>Student
+      <select name="studentId" required><option value="">Select student</option><% students.forEach(s => { %><option value="<%= s.id %>"><%= s.name %> - <%= s.student_number %></option><% }) %></select>
+    </label>
+    <label>Reported symptoms <textarea name="symptoms" required></textarea></label>
+    <label>Observations <textarea name="observations"></textarea></label>
+    <label>Assessment <textarea name="assessment"></textarea></label>
+    <label>Recommendations <textarea name="recommendations"></textarea></label>
+    <button type="submit">Save consultation</button>
+  </form>
+</section>
+<%- include('../partials/footer') %>

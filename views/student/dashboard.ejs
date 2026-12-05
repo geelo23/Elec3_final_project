@@ -1,0 +1,16 @@
+<%- include('../partials/header') %>
+<h1>Welcome, <%= user.name %></h1>
+<div class="grid three">
+  <article class="card"><h2>Appointments</h2><strong><%= appointments.length %></strong><p>Recent records</p><a href="/appointments/book">Book appointment</a></article>
+  <article class="card"><h2>Current queue</h2><strong><%= queue ? queue.queue_number : 'None' %></strong><p><%= queue ? queue.status : 'You are not currently in the queue' %></p><form method="post" action="/queue/join"><button type="submit">Join walk-in queue</button></form></article>
+  <article class="card"><h2>Completed visits</h2><strong><%= history.length %></strong><p>Appointment history</p></article>
+</div>
+<section class="card">
+  <h2>Recent appointments</h2>
+  <% if (!appointments.length) { %><p>No appointments yet.</p><% } else { %>
+  <table><thead><tr><th>Date</th><th>Time</th><th>Reason</th><th>Status</th></tr></thead><tbody>
+  <% appointments.forEach(a => { %><tr><td><%= a.appointment_date %></td><td><%= a.appointment_time %></td><td><%= a.reason %></td><td><span class="badge <%= a.status %>"><%= a.status %></span></td></tr><% }) %>
+  </tbody></table>
+  <% } %>
+</section>
+<%- include('../partials/footer') %>

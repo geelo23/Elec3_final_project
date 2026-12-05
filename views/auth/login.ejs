@@ -1,0 +1,12 @@
+<%- include('../partials/header') %>
+<section class="auth-card">
+  <h1>School Clinic Login</h1>
+  <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+  <form method="post" action="/login">
+    <label>Email <input type="email" name="email" required></label>
+    <label>Password <input type="password" name="password" required></label>
+    <button type="submit">Sign in</button>
+  </form>
+  <p>Student? <a href="/register">Create an account</a></p>
+</section>
+<%- include('../partials/footer') %>

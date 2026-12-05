@@ -1,0 +1,15 @@
+<%- include('../partials/header') %>
+<h1>Clinic Dashboard</h1>
+<div class="grid three">
+  <article class="card"><h2>Today's appointments</h2><strong><%= appointments.length %></strong></article>
+  <article class="card"><h2>Today's queue</h2><strong><%= queue.length %></strong><p><a href="/queue">Manage queue</a></p></article>
+  <article class="card"><h2>Today's consultations</h2><strong><%= todayConsultations %></strong></article>
+</div>
+<section class="card">
+  <h2>Now in queue</h2>
+  <% if (!queue.length) { %><p>The queue is empty.</p><% } else { %>
+  <table><thead><tr><th>Number</th><th>Patient</th><th>Type</th><th>Status</th></tr></thead><tbody>
+  <% queue.forEach(q => { %><tr><td><strong><%= q.queue_number %></strong></td><td><%= q.name %></td><td><%= q.queue_type %></td><td><span class="badge <%= q.status %>"><%= q.status %></span></td></tr><% }) %>
+  </tbody></table><% } %>
+</section>
+<%- include('../partials/footer') %>

@@ -1,0 +1,26 @@
+<%- include('../partials/header') %>
+<h1>Medicine Dispensing</h1>
+<section class="card narrow">
+  <h2>Record dispensing</h2>
+  <form method="post" action="/dispensing">
+    <label>Student
+      <select name="studentId" required><option value="">Select student</option><% students.forEach(s => { %><option value="<%= s.id %>"><%= s.name %></option><% }) %></select>
+    </label>
+    <label>Medicine
+      <select name="medicineId" required><option value="">Select medicine</option><% medicines.forEach(m => { %><option value="<%= m.id %>"><%= m.medicine_name %></option><% }) %></select>
+    </label>
+    <label>Related consultation (optional)
+      <select name="consultationId"><option value="">No related consultation</option><% consultations.forEach(c => { %><option value="<%= c.id %>">Consultation #<%= c.id %></option><% }) %></select>
+    </label>
+    <label>Quantity <input type="number" name="quantity" min="1" value="1" required></label>
+    <button type="submit">Record dispensing</button>
+  </form>
+</section>
+<section class="card">
+  <h2>Dispensing history</h2>
+  <% if (!logs.length) { %><p>No dispensing records.</p><% } else { %>
+  <table><thead><tr><th>Date</th><th>Patient</th><th>Medicine</th><th>Quantity</th><th>Staff</th></tr></thead><tbody>
+  <% logs.forEach(d => { %><tr><td><%= d.date_dispensed %></td><td><%= d.patient_name %></td><td><%= d.medicine_name %></td><td><%= d.quantity %></td><td><%= d.staff_name %></td></tr><% }) %>
+  </tbody></table><% } %>
+</section>
+<%- include('../partials/footer') %>

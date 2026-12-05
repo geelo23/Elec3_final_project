@@ -1,0 +1,14 @@
+<%- include('../partials/header') %>
+<section class="card narrow">
+  <h1>Register Walk-in Patient</h1>
+  <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+  <form method="post" action="/queue">
+    <label>Student
+      <select name="studentId" required><option value="">Select student</option>
+      <% students.forEach(s => { %><option value="<%= s.id %>"><%= s.name %> - <%= s.student_number %></option><% }) %>
+      </select>
+    </label>
+    <button type="submit">Generate queue number</button>
+  </form>
+</section>
+<%- include('../partials/footer') %>

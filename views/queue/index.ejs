@@ -1,0 +1,31 @@
+<%- include('../partials/header') %>
+<div class="page-heading"><h1>Patient Queue</h1>
+<% if (user.role !== 'student') { %><form method="post" action="/queue/next"><button type="submit">Call next patient</button></form><% } %>
+</div>
+<div class="grid queue-grid">
+  <section class="card serving-card">
+    <h2>Now serving</h2>
+    <% const serving = queue.find(q => q.status === 'serving'); %>
+    <% if (serving) { %><strong class="queue-number"><%= serving.queue_number %></strong><p><%= serving.name %></p><% } else { %><strong class="queue-number">—</strong><p>No patient currently serving</p><% } %>
+  </section>
+  <section class="card">
+    <h2>Waiting list</h2>
+    <div class="waiting-list">
+      <% queue.filter(q => q.status === 'waiting').forEach(q => { %>
+        <div class="waiting-item"><strong><%= q.queue_number %></strong><span><%= q.name %></span></div>
+      <% }) %>
+      <% if (!queue.some(q => q.status === 'waiting')) { %><p>No waiting patients.</p><% } %>
+    </div>
+  </section>
+</div>
+<section class="card">
+  <h2>Queue status</h2>
+  <table><thead><tr><th>Number</th><th>Patient</th><th>Type</th><th>Status</th><% if (user.role !== 'student') { %><th>Update</th><% } %></tr></thead><tbody>
+  <% queue.forEach(q => { %><tr><td><%= q.queue_number %></td><td><%= q.name %></td><td><%= q.queue_type %></td><td><span class="badge <%= q.status %>"><%= q.status %></span></td>
+    <% if (user.role !== 'student') { %><td><form method="post" action="/queue/<%= q.id %>/status"><select name="status">
+      <% ['waiting','serving','completed','skipped','cancelled'].forEach(s => { %><option value="<%= s %>" <%= q.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
+    </select><button type="submit">Update</button></form></td><% } %>
+  </tr><% }) %></tbody></table>
+</section>
+<script>setInterval(() => location.reload(), 15000)</script>
+<%- include('../partials/footer') %>

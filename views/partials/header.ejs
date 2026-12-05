@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title><%= title %> | School Clinic</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/dashboard">School Clinic</a>
+    <% if (user) { %>
+      <nav>
+        <% if (user.role === 'student') { %>
+          <a href="/dashboard">Dashboard</a>
+          <a href="/appointments/book">Book</a>
+          <a href="/appointments">Appointments</a>
+          <a href="/queue">Queue</a>
+        <% } else { %>
+          <a href="/dashboard">Dashboard</a>
+          <% if (user.role === 'nurse') { %><a href="/appointment-management">Appointments</a><% } %>
+          <% if (user.role === 'nurse') { %><a href="/queue/register">Walk-in</a><% } %>
+          <a href="/queue">Queue</a>
+          <a href="/consultations">Consultations</a>
+          <a href="/dispensing">Medicine</a>
+          <a href="/reports">Reports</a>
+        <% } %>
+      </nav>
+      <div class="profile">
+        <span><%= user.name %></span>
+        <form action="/logout" method="post"><button class="link-button" type="submit">Logout</button></form>
+      </div>
+    <% } %>
+  </header>
+  <main class="container">
