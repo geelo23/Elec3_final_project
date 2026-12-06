@@ -262,4 +262,4 @@ AI assistance was used for implementation scaffolding, UI generation, code revie
 |---|---|---|
 | John Angelo De Vera | `geelo23` | Frontend, backend, database, testing, and deployment |
 | Add contributor name | `add-github-username` | Add project role |
-| Add contributor name | `add-github-username` | Add project role |
+| Raven Kristian| `RavenKrisrian` | Add project role |
