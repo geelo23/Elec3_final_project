@@ -13,4 +13,18 @@
   </tbody></table>
   <% } %>
 </section>
+<section class="card">
+  <h2>My consultation records</h2>
+  <% if (!consultations.length) { %><p>No consultation records.</p><% } else { %>
+  <% consultations.forEach(c => { %>
+    <article class="consultation-record">
+      <div><strong>Date:</strong> <%= c.consultation_date %></div>
+      <div><strong>Symptoms:</strong> <%= c.symptoms || '—' %></div>
+      <div><strong>Observations:</strong> <%= c.observations || '—' %></div>
+      <div><strong>Assessment:</strong> <%= c.assessment || '—' %></div>
+      <div><strong>Medicine:</strong> <%= c.medicine || '—' %></div>
+    </article>
+  <% }) %>
+  <% } %>
+</section>
 <%- include('../partials/footer') %>

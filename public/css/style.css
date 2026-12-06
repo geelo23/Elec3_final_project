@@ -486,6 +486,18 @@ td form button { min-height: 38px; padding: 8px 10px; }
 .calendar-event strong { color: var(--blue); }
 .calendar-event small { color: var(--muted); text-transform: capitalize; }
 
+.consultation-record {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fafcfd;
+  color: #405269;
+  line-height: 1.5;
+}
+
 @media (max-width: 960px) {
   .topbar { align-items: flex-start; flex-wrap: wrap; gap: 6px 16px; }
   .topbar nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding: 2px 0 4px; }

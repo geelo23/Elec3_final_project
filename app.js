@@ -129,7 +129,8 @@ app.get("/dashboard", requireAuth, async (req, res, next) => {
       const appointments = await all(`SELECT * FROM appointments WHERE student_id=? ORDER BY appointment_date DESC,appointment_time DESC LIMIT 5`, [student.id]);
       const queue = await get(`SELECT * FROM queue WHERE student_id=? AND queue_date=CURRENT_DATE ORDER BY id DESC LIMIT 1`, [student.id]);
       const history = await all(`SELECT * FROM appointments WHERE student_id=? AND status='completed' ORDER BY appointment_date DESC LIMIT 5`, [student.id]);
-      return res.render("student/dashboard", { title: "Student Dashboard", user, student, appointments, queue, history });
+      const consultations = await all(`SELECT * FROM consultations WHERE student_id=? ORDER BY consultation_date DESC`, [student.id]);
+      return res.render("student/dashboard", { title: "Student Dashboard", user, student, appointments, queue, history, consultations });
     }
     const appointments = await all(`SELECT a.*,u.name,s.student_number FROM appointments a JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id WHERE a.appointment_date=CURRENT_DATE ORDER BY a.appointment_time`);
     const queue = await all(`SELECT q.*,u.name,s.student_number FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id WHERE q.queue_date=CURRENT_DATE ORDER BY q.id`);
@@ -142,7 +143,8 @@ app.get("/appointments", requireAuth, requireRole("student"), async (req, res, n
   try {
     const student = await findStudentForUser(req.session.user.id);
     const appointments = await all("SELECT * FROM appointments WHERE student_id=? ORDER BY appointment_date DESC,appointment_time DESC", [student.id]);
-    res.render("student/appointments", { title: "My Appointments", user: req.session.user, appointments });
+    const consultations = await all("SELECT * FROM consultations WHERE student_id=? ORDER BY consultation_date DESC", [student.id]);
+    res.render("student/appointments", { title: "My Appointments", user: req.session.user, appointments, consultations });
   } catch (error) { next(error); }
 });
 
@@ -245,6 +247,7 @@ app.get("/calendar", requireAuth, async (req, res, next) => {
     const entries = await all(`SELECT q.*,u.name,s.student_number
       FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
       WHERE q.queue_date>=? AND q.queue_date<=?
+        AND q.status NOT IN ('cancelled','skipped','rejected')
       ORDER BY q.queue_date,COALESCE(q.scheduled_at,q.created_at),q.id`,
       [week[0], week[6]]);
     res.render("calendar/index", {
@@ -319,19 +322,6 @@ app.post("/queue/:id/status", requireAuth, requireRole("nurse", "physician"), as
   } catch (error) { next(error); }
 });
 
-app.post("/queue/next", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
-  try {
-    const selectedDate = req.body.queueDate || new Date().toISOString().slice(0, 10);
-    await run(`UPDATE queue SET status='waiting' WHERE queue_date=? AND status='serving'`, [selectedDate]);
-    const nextPatient = await get(`SELECT * FROM queue WHERE queue_date=? AND status='waiting'
-      ORDER BY COALESCE(scheduled_at,created_at),id LIMIT 1`, [selectedDate]);
-    if (nextPatient) await run("UPDATE queue SET status='serving' WHERE id=?", [nextPatient.id]);
-    await logActivity(req.session.user.id, "next_patient_called", nextPatient ? `Called ${nextPatient.queue_number}` : "No waiting patient");
-    res.redirect("/queue");
-  } catch (error) { next(error); }
-});
-
-
 app.get("/consultations", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {
     const records = await all(`SELECT c.*,u.name AS patient_name,s.student_number,staff.name AS staff_name
@@ -366,40 +356,6 @@ app.post("/consultations", requireAuth, requireRole("nurse", "physician"), async
       [selectedQueue.student_id, req.session.user.id, selectedQueue.id, symptoms.trim(), observations || "", assessment || "", medicine ? medicine.trim() : "", ""]);
     await logActivity(req.session.user.id, "consultation_created", `Consultation ${result.id} created`);
     res.redirect("/consultations");
-  } catch (error) { next(error); }
-});
-
-app.get("/dispensing", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
-  try {
-    const medicines = await all("SELECT * FROM medicines ORDER BY medicine_name");
-    const queue = await all(`SELECT q.id,q.queue_number,q.student_id,u.name,s.student_number
-      FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
-      WHERE q.queue_date=CURRENT_DATE AND q.status IN ('waiting','serving','completed')
-      ORDER BY q.id`);
-    const logs = await all(`SELECT d.*,u.name AS patient_name,m.medicine_name,staff.name AS staff_name
-      FROM dispensing_logs d JOIN students s ON s.id=d.student_id JOIN users u ON u.id=s.user_id
-      JOIN medicines m ON m.id=d.medicine_id JOIN users staff ON staff.id=d.staff_id ORDER BY d.date_dispensed DESC`);
-    res.render("medicine/index", { title: "Medicine Dispensing", user: req.session.user, medicines, queue, logs, error: null });
-  } catch (error) { next(error); }
-});
-
-app.post("/dispensing", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
-  try {
-    const { queueId, medicineName, quantity } = req.body;
-    if (!queueId || !medicineName || !medicineName.trim() || !quantity || Number(quantity) < 1) {
-      return res.status(400).send("Complete all required medicine fields.");
-    }
-    const selectedQueue = await get("SELECT * FROM queue WHERE id=? AND queue_date=CURRENT_DATE", [queueId]);
-    if (!selectedQueue) return res.status(400).send("Invalid queue number.");
-    let medicine = await get("SELECT id FROM medicines WHERE lower(medicine_name)=lower(?)", [medicineName.trim()]);
-    if (!medicine) {
-      const created = await run("INSERT INTO medicines (medicine_name,description) VALUES (?,?)", [medicineName.trim(), ""]);
-      medicine = { id: created.id };
-    }
-    await run("INSERT INTO dispensing_logs (consultation_id,student_id,medicine_id,quantity,staff_id) VALUES (?,?,?,?,?)",
-      [null, selectedQueue.student_id, medicine.id, Number(quantity), req.session.user.id]);
-    await logActivity(req.session.user.id, "medicine_dispensed", `Dispensed ${medicineName.trim()} quantity ${quantity}`);
-    res.redirect("/dispensing");
   } catch (error) { next(error); }
 });
 
