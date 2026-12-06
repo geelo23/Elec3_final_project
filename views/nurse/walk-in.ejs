@@ -8,6 +8,7 @@
       <% students.forEach(s => { %><option value="<%= s.id %>"><%= s.name %> - <%= s.student_number %></option><% }) %>
       </select>
     </label>
+    <label>Reason / symptoms <textarea name="reason" required></textarea></label>
     <button type="submit">Generate queue number</button>
   </form>
 </section>

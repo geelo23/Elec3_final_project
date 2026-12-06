@@ -63,6 +63,10 @@ async function initializeDatabase() {
     FOREIGN KEY(student_id) REFERENCES students(id) ON DELETE CASCADE,
     FOREIGN KEY(appointment_id) REFERENCES appointments(id) ON DELETE SET NULL
   )`);
+  const queueColumns = await all("PRAGMA table_info(queue)");
+  if (!queueColumns.some((column) => column.name === "reason")) {
+    await run("ALTER TABLE queue ADD COLUMN reason TEXT");
+  }
   await run(`CREATE TABLE IF NOT EXISTS consultations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     student_id INTEGER NOT NULL,

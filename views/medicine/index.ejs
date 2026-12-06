@@ -3,19 +3,25 @@
 <section class="card narrow">
   <h2>Record dispensing</h2>
   <form method="post" action="/dispensing">
-    <label>Student
-      <select name="studentId" required><option value="">Select student</option><% students.forEach(s => { %><option value="<%= s.id %>"><%= s.name %></option><% }) %></select>
+    <label>Queue number
+      <select id="queueId" name="queueId" required>
+        <option value="">Select queue number</option>
+        <% queue.forEach(q => { %><option value="<%= q.id %>" data-name="<%= q.name %>"><%= q.queue_number %></option><% }) %>
+      </select>
     </label>
-    <label>Medicine
-      <select name="medicineId" required><option value="">Select medicine</option><% medicines.forEach(m => { %><option value="<%= m.id %>"><%= m.medicine_name %></option><% }) %></select>
-    </label>
-    <label>Related consultation (optional)
-      <select name="consultationId"><option value="">No related consultation</option><% consultations.forEach(c => { %><option value="<%= c.id %>">Consultation #<%= c.id %></option><% }) %></select>
-    </label>
+    <label>Patient name <input id="patientName" type="text" readonly placeholder="Automatically filled"></label>
+    <label>Medicine <input type="text" name="medicineName" required placeholder="Enter medicine name"></label>
     <label>Quantity <input type="number" name="quantity" min="1" value="1" required></label>
     <button type="submit">Record dispensing</button>
   </form>
 </section>
+<script>
+  const queueSelect = document.getElementById("queueId");
+  queueSelect.addEventListener("change", () => {
+    const option = queueSelect.options[queueSelect.selectedIndex];
+    document.getElementById("patientName").value = option.dataset.name || "";
+  });
+</script>
 <section class="card">
   <h2>Dispensing history</h2>
   <% if (!logs.length) { %><p>No dispensing records.</p><% } else { %>
