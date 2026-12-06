@@ -263,4 +263,4 @@ AI assistance was used for implementation scaffolding, UI generation, code revie
 | John Angelo De Vera | `geelo23` | Frontend, backend, database, testing, and deployment |
 | Rhamsus Joshua Cagampan | `cagampanrhamsus` | Frontend, testing |
 | Raven Kristian| `RavenKrisrian` | Full stack developer|
-| Member 4 | `add-username` | Add project role |
+| Joshua A. Taeza | `joshuataeza-c'| backend, deployment|
