@@ -8,6 +8,13 @@
       <% students.forEach(s => { %><option value="<%= s.id %>"><%= s.name %> - <%= s.student_number %></option><% }) %>
       </select>
     </label>
+    <label>Date <input type="date" name="queueDate" value="<%= new Date().toISOString().slice(0,10) %>" required></label>
+    <label>Time
+      <select name="queueTime" required>
+        <option value="">Select a 30-minute session</option>
+        <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(t => { %><option><%= t %></option><% }) %>
+      </select>
+    </label>
     <label>Reason / symptoms <textarea name="reason" required></textarea></label>
     <button type="submit">Generate queue number</button>
   </form>

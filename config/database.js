@@ -67,6 +67,9 @@ async function initializeDatabase() {
   if (!queueColumns.some((column) => column.name === "reason")) {
     await run("ALTER TABLE queue ADD COLUMN reason TEXT");
   }
+  if (!queueColumns.some((column) => column.name === "scheduled_at")) {
+    await run("ALTER TABLE queue ADD COLUMN scheduled_at TEXT");
+  }
   await run(`CREATE TABLE IF NOT EXISTS consultations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     student_id INTEGER NOT NULL,

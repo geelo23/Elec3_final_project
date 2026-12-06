@@ -2,7 +2,7 @@
 <h1>Welcome, <%= user.name %></h1>
 <div class="grid three">
   <article class="card"><h2>Appointments</h2><strong><%= appointments.length %></strong><p>Recent records</p><a href="/appointments/book">Book appointment</a></article>
-  <article class="card"><h2>Current queue</h2><strong><%= queue ? queue.queue_number : 'None' %></strong><p><%= queue ? queue.status : 'You are not currently in the queue' %></p><form method="post" action="/queue/join"><button type="submit">Join walk-in queue</button></form></article>
+  <article class="card"><h2>Current queue</h2><strong><%= queue ? queue.queue_number : 'None' %></strong><p><%= queue ? queue.status : 'No current queue entry' %></p><a href="/queue">View queue calendar</a></article>
   <article class="card"><h2>Completed visits</h2><strong><%= history.length %></strong><p>Appointment history</p></article>
 </div>
 <section class="card">

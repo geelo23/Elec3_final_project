@@ -29,6 +29,50 @@ async function findStudentForUser(userId) {
   return get("SELECT * FROM students WHERE user_id = ?", [userId]);
 }
 
+function toMinutes(time) {
+  const [hours, minutes] = String(time).split(":").map(Number);
+  return hours * 60 + minutes;
+}
+
+async function hasSessionConflict(date, time, excludeQueueId = null) {
+  const minutes = toMinutes(time);
+  const conditions = [
+    "appointment_date=?",
+    "status NOT IN ('rejected','cancelled')"
+  ];
+  const params = [date];
+  const appointments = await all(
+    `SELECT appointment_time FROM appointments WHERE ${conditions.join(" AND ")}`,
+    params
+  );
+  if (appointments.some((item) => Math.abs(toMinutes(item.appointment_time) - minutes) < 30)) {
+    return true;
+  }
+
+  let queueSql = `SELECT scheduled_at FROM queue
+    WHERE queue_date=? AND status NOT IN ('cancelled','skipped','completed')`;
+  const queueParams = [date];
+  if (excludeQueueId) {
+    queueSql += " AND id!=?";
+    queueParams.push(excludeQueueId);
+  }
+  const queueEntries = await all(queueSql, queueParams);
+  return queueEntries.some((item) => {
+    if (!item.scheduled_at) return false;
+    const scheduledTime = item.scheduled_at.slice(11, 16);
+    return Math.abs(toMinutes(scheduledTime) - minutes) < 30;
+  });
+}
+
+async function nextQueueNumber(date) {
+  const max = await get(
+    "SELECT queue_number FROM queue WHERE queue_date=? ORDER BY id DESC LIMIT 1",
+    [date]
+  );
+  const nextNumber = max ? Number(String(max.queue_number).replace(/\D/g, "")) + 1 : 1;
+  return `Q-${String(nextNumber).padStart(3, "0")}`;
+}
+
 app.get("/", (req, res) => res.redirect(req.session.user ? "/dashboard" : "/login"));
 
 app.get("/login", (req, res) => {
@@ -116,8 +160,20 @@ app.post("/appointments", requireAuth, requireRole("student"), async (req, res, 
       return res.status(400).render("student/book", { title: "Book Appointment", user: req.session.user, error: "Appointment date cannot be in the past." });
     }
     const student = await findStudentForUser(req.session.user.id);
-    await run("INSERT INTO appointments (student_id,appointment_date,appointment_time,reason) VALUES (?,?,?,?)",
+    if (await hasSessionConflict(appointmentDate, appointmentTime)) {
+      return res.status(409).render("student/book", {
+        title: "Book Appointment",
+        user: req.session.user,
+        error: "That 30-minute session conflicts with an existing appointment or walk-in schedule."
+      });
+    }
+    const appointment = await run("INSERT INTO appointments (student_id,appointment_date,appointment_time,reason) VALUES (?,?,?,?)",
       [student.id, appointmentDate, appointmentTime, reason.trim()]);
+    const queueNumber = await nextQueueNumber(appointmentDate);
+    await run(`INSERT INTO queue
+      (student_id,appointment_id,queue_number,queue_type,status,queue_date,reason,scheduled_at)
+      VALUES (?,?,?,?,?,?,?,?)`,
+      [student.id, appointment.id, queueNumber, "appointment", "waiting", appointmentDate, reason.trim(), `${appointmentDate}T${appointmentTime}:00`]);
     await logActivity(req.session.user.id, "appointment_booked", `Appointment requested for ${appointmentDate} ${appointmentTime}`);
     res.redirect("/appointments");
   } catch (error) {
@@ -132,6 +188,7 @@ app.post("/appointments/:id/cancel", requireAuth, requireRole("student"), async 
   try {
     const student = await findStudentForUser(req.session.user.id);
     await run("UPDATE appointments SET status='cancelled' WHERE id=? AND student_id=? AND status='pending'", [req.params.id, student.id]);
+    await run("UPDATE queue SET status='cancelled' WHERE appointment_id=? AND student_id=?", [req.params.id, student.id]);
     res.redirect("/appointments");
   } catch (error) { next(error); }
 });
@@ -148,6 +205,11 @@ app.post("/appointments/:id/status", requireAuth, requireRole("nurse"), async (r
     const { status } = req.body;
     if (!["approved", "rejected", "completed"].includes(status)) return res.status(400).send("Invalid status");
     await run("UPDATE appointments SET status=? WHERE id=?", [status, req.params.id]);
+    if (status === "rejected") {
+      await run("UPDATE queue SET status='cancelled' WHERE appointment_id=?", [req.params.id]);
+    } else if (status === "completed") {
+      await run("UPDATE queue SET status='completed' WHERE appointment_id=?", [req.params.id]);
+    }
     await logActivity(req.session.user.id, "appointment_status", `Appointment ${req.params.id} changed to ${status}`);
     res.redirect("/appointment-management");
   } catch (error) { next(error); }
@@ -155,9 +217,13 @@ app.post("/appointments/:id/status", requireAuth, requireRole("nurse"), async (r
 
 app.get("/queue", requireAuth, async (req, res, next) => {
   try {
-    const queue = await all(`SELECT q.*,u.name,s.student_number FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id WHERE q.queue_date=CURRENT_DATE ORDER BY q.id`);
+    const selectedDate = req.query.date || new Date().toISOString().slice(0, 10);
+    const queue = await all(`SELECT q.*,u.name,s.student_number
+      FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
+      WHERE q.queue_date=? ORDER BY COALESCE(q.scheduled_at,q.created_at),q.id`,
+      [selectedDate]);
     const student = req.session.user.role === "student" ? await findStudentForUser(req.session.user.id) : null;
-    res.render("queue/index", { title: "Patient Queue", user: req.session.user, queue, student });
+    res.render("queue/index", { title: "Patient Queue", user: req.session.user, queue, student, selectedDate });
   } catch (error) { next(error); }
 });
 
@@ -170,13 +236,30 @@ app.get("/queue/register", requireAuth, requireRole("nurse"), async (req, res, n
 
 app.post("/queue", requireAuth, requireRole("nurse"), async (req, res, next) => {
   try {
-    const { studentId, reason } = req.body;
-    if (!studentId) return res.status(400).send("Student is required");
-    const max = await get(`SELECT queue_number FROM queue WHERE queue_date=CURRENT_DATE ORDER BY id DESC LIMIT 1`);
-    const nextNumber = max ? Number(String(max.queue_number).replace(/\D/g, "")) + 1 : 1;
-    const queueNumber = `Q-${String(nextNumber).padStart(3, "0")}`;
-    await run("INSERT INTO queue (student_id,queue_number,queue_type,status,reason) VALUES (?,?,?,?,?)",
-      [studentId, queueNumber, "walk-in", "waiting", reason ? reason.trim() : ""]);
+    const { studentId, queueDate, queueTime, reason } = req.body;
+    if (!studentId || !queueDate || !queueTime || !reason || !reason.trim()) {
+      const students = await all(`SELECT s.*,u.name,u.email FROM students s JOIN users u ON u.id=s.user_id ORDER BY u.name`);
+      return res.status(400).render("nurse/walk-in", {
+        title: "Walk-in Registration", user: req.session.user, students,
+        error: "Student, date, time, and symptoms are required."
+      });
+    }
+    if (queueDate < new Date().toISOString().slice(0, 10)) {
+      const students = await all(`SELECT s.*,u.name,u.email FROM students s JOIN users u ON u.id=s.user_id ORDER BY u.name`);
+      return res.status(400).render("nurse/walk-in", { title: "Walk-in Registration", user: req.session.user, students, error: "The walk-in date cannot be in the past." });
+    }
+    if (await hasSessionConflict(queueDate, queueTime)) {
+      const students = await all(`SELECT s.*,u.name,u.email FROM students s JOIN users u ON u.id=s.user_id ORDER BY u.name`);
+      return res.status(409).render("nurse/walk-in", {
+        title: "Walk-in Registration", user: req.session.user, students,
+        error: "This 30-minute session conflicts with an appointment or existing queue entry."
+      });
+    }
+    const queueNumber = await nextQueueNumber(queueDate);
+    await run(`INSERT INTO queue
+      (student_id,queue_number,queue_type,status,queue_date,reason,scheduled_at)
+      VALUES (?,?,?,?,?,?,?)`,
+      [studentId, queueNumber, "walk-in", "waiting", queueDate, reason.trim(), `${queueDate}T${queueTime}:00`]);
     await logActivity(req.session.user.id, "walk-in_registered", `Queue ${queueNumber} registered`);
     res.redirect("/queue");
   } catch (error) { next(error); }
@@ -194,27 +277,16 @@ app.post("/queue/:id/status", requireAuth, requireRole("nurse", "physician"), as
 
 app.post("/queue/next", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {
-    await run(`UPDATE queue SET status='waiting' WHERE queue_date=CURRENT_DATE AND status='serving'`);
-    const nextPatient = await get(`SELECT * FROM queue WHERE queue_date=CURRENT_DATE AND status='waiting' ORDER BY id LIMIT 1`);
+    const selectedDate = req.body.queueDate || new Date().toISOString().slice(0, 10);
+    await run(`UPDATE queue SET status='waiting' WHERE queue_date=? AND status='serving'`, [selectedDate]);
+    const nextPatient = await get(`SELECT * FROM queue WHERE queue_date=? AND status='waiting'
+      ORDER BY COALESCE(scheduled_at,created_at),id LIMIT 1`, [selectedDate]);
     if (nextPatient) await run("UPDATE queue SET status='serving' WHERE id=?", [nextPatient.id]);
     await logActivity(req.session.user.id, "next_patient_called", nextPatient ? `Called ${nextPatient.queue_number}` : "No waiting patient");
     res.redirect("/queue");
   } catch (error) { next(error); }
 });
 
-app.post("/queue/join", requireAuth, requireRole("student"), async (req, res, next) => {
-  try {
-    const student = await findStudentForUser(req.session.user.id);
-    const active = await get(`SELECT id FROM queue WHERE student_id=? AND queue_date=CURRENT_DATE AND status IN ('waiting','serving')`, [student.id]);
-    if (!active) {
-      const max = await get(`SELECT queue_number FROM queue WHERE queue_date=CURRENT_DATE ORDER BY id DESC LIMIT 1`);
-      const nextNumber = max ? Number(String(max.queue_number).replace(/\D/g, "")) + 1 : 1;
-      await run("INSERT INTO queue (student_id,queue_number,queue_type,status,reason) VALUES (?,?,?,?,?)",
-        [student.id, `Q-${String(nextNumber).padStart(3, "0")}`, "walk-in", "waiting", "Walk-in consultation"]);
-    }
-    res.redirect("/queue");
-  } catch (error) { next(error); }
-});
 
 app.get("/consultations", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {

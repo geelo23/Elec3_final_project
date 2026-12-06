@@ -394,6 +394,36 @@ td form button { min-height: 38px; padding: 8px 10px; }
 
 .waiting-item strong { color: var(--blue); }
 
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.schedule-row {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+  background: #fafcfd;
+}
+
+.schedule-row > strong { color: var(--blue); }
+
+.schedule-entry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+.schedule-open { color: #8696a3; font-size: 0.86rem; }
+
 @media (max-width: 960px) {
   .topbar { align-items: flex-start; flex-wrap: wrap; gap: 6px 16px; }
   .topbar nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding: 2px 0 4px; }
@@ -417,4 +447,5 @@ td form button { min-height: 38px; padding: 8px 10px; }
   .card { padding: 18px; }
   table { display: block; overflow-x: auto; white-space: nowrap; }
   th, td { padding: 12px 10px; }
+  .schedule-grid { grid-template-columns: 1fr; }
 }
