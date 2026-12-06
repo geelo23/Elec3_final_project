@@ -1,11 +1,7 @@
 <%- include('../partials/header') %>
-<div class="page-heading"><h1>Queue Calendar</h1>
-<form method="get" action="/queue">
-  <label>Date <input type="date" name="date" value="<%= selectedDate %>"></label>
-  <button type="submit">View schedule</button>
-</form>
+<div class="page-heading"><h1>Patient Queue</h1>
+<% if (user.role !== 'student') { %><form method="post" action="/queue/next"><button type="submit">Call next patient</button></form><% } %>
 </div>
-<% if (user.role !== 'student') { %><form method="post" action="/queue/next"><input type="hidden" name="queueDate" value="<%= selectedDate %>"><button type="submit">Call next patient</button></form><% } %>
 <div class="grid queue-grid">
   <section class="card serving-card">
     <h2>Now serving</h2>
@@ -30,26 +26,6 @@
       <% ['waiting','serving','completed','skipped','cancelled'].forEach(s => { %><option value="<%= s %>" <%= q.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
     </select><button type="submit">Update</button></form></td><% } %>
   </tr><% }) %></tbody></table>
-</section>
-<section class="card">
-  <h2>30-minute schedule</h2>
-  <div class="schedule-grid">
-    <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => {
-      const entries = queue.filter(q => q.scheduled_at && q.scheduled_at.slice(11,16) === time);
-    %>
-      <div class="schedule-row">
-        <strong><%= time %></strong>
-        <% if (entries.length) { entries.forEach(q => { %>
-          <div class="schedule-entry">
-            <span><%= q.queue_number %> — <%= q.name %></span>
-            <span class="badge <%= q.status %>"><%= q.status %></span>
-          </div>
-        <% }) } else { %>
-          <span class="schedule-open">Available</span>
-        <% } %>
-      </div>
-    <% }) %>
-  </div>
 </section>
 <script>setInterval(() => location.reload(), 15000)</script>
 <%- include('../partials/footer') %>

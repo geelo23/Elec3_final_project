@@ -79,6 +79,7 @@ async function initializeDatabase() {
     observations TEXT,
     assessment TEXT,
     recommendations TEXT,
+    medicine TEXT,
     consultation_date TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(student_id) REFERENCES students(id),
     FOREIGN KEY(staff_id) REFERENCES users(id),
@@ -110,6 +111,11 @@ async function initializeDatabase() {
     created_at TEXT DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY(user_id) REFERENCES users(id)
   )`);
+
+  const consultationColumns = await all("PRAGMA table_info(consultations)");
+  if (!consultationColumns.some((column) => column.name === "medicine")) {
+    await run("ALTER TABLE consultations ADD COLUMN medicine TEXT");
+  }
 
   const existing = await get("SELECT id FROM users LIMIT 1");
   if (!existing) {

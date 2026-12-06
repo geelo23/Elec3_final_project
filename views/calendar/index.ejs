@@ -1,0 +1,44 @@
+<%- include('../partials/header') %>
+<div class="page-heading">
+  <h1>Queue Calendar</h1>
+  <form method="get" action="/calendar">
+    <label>Week containing
+      <input type="date" name="date" value="<%= selectedDate %>">
+    </label>
+    <button type="submit">View week</button>
+  </form>
+</div>
+
+<section class="card calendar-card">
+  <div class="calendar-week">
+    <% week.forEach((date, dayIndex) => {
+      const dayEntries = entries.filter(q => q.queue_date === date);
+      const dayName = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+      const dayNumber = new Date(`${date}T12:00:00`).getDate();
+    %>
+      <section class="calendar-day">
+        <div class="calendar-day-header">
+          <strong><%= dayName %></strong>
+          <span><%= dayNumber %></span>
+        </div>
+        <div class="calendar-events">
+          <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => {
+            const event = dayEntries.find(q => q.scheduled_at && q.scheduled_at.slice(11,16) === time);
+          %>
+            <div class="calendar-slot">
+              <time><%= time %></time>
+              <% if (event) { %>
+                <div class="calendar-event">
+                  <strong><%= event.queue_number %></strong>
+                  <span><%= event.name %></span>
+                  <small><%= event.queue_type %></small>
+                </div>
+              <% } %>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    <% }) %>
+  </div>
+</section>
+<%- include('../partials/footer') %>
