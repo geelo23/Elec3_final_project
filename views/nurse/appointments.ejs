@@ -6,8 +6,6 @@
     <% if (a.status === 'pending') { %>
       <form class="inline-form" method="post" action="/appointments/<%= a.id %>/status"><input type="hidden" name="status" value="approved"><button type="submit">Approve</button></form>
       <form class="inline-form" method="post" action="/appointments/<%= a.id %>/status"><input type="hidden" name="status" value="rejected"><button class="danger" type="submit">Reject</button></form>
-    <% } else if (a.status === 'approved') { %>
-      <form method="post" action="/appointments/<%= a.id %>/status"><input type="hidden" name="status" value="completed"><button type="submit">Complete</button></form>
     <% } %>
   </td></tr><% }) %></tbody></table>
 </section>

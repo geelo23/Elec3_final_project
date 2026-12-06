@@ -171,11 +171,6 @@ app.post("/appointments", requireAuth, requireRole("student"), async (req, res, 
     }
     const appointment = await run("INSERT INTO appointments (student_id,appointment_date,appointment_time,reason) VALUES (?,?,?,?)",
       [student.id, appointmentDate, appointmentTime, reason.trim()]);
-    const queueNumber = await nextQueueNumber(appointmentDate);
-    await run(`INSERT INTO queue
-      (student_id,appointment_id,queue_number,queue_type,status,queue_date,reason,scheduled_at)
-      VALUES (?,?,?,?,?,?,?,?)`,
-      [student.id, appointment.id, queueNumber, "appointment", "waiting", appointmentDate, reason.trim(), `${appointmentDate}T${appointmentTime}:00`]);
     await logActivity(req.session.user.id, "appointment_booked", `Appointment requested for ${appointmentDate} ${appointmentTime}`);
     res.redirect("/appointments");
   } catch (error) {
@@ -189,7 +184,7 @@ app.post("/appointments", requireAuth, requireRole("student"), async (req, res, 
 app.post("/appointments/:id/cancel", requireAuth, requireRole("student"), async (req, res, next) => {
   try {
     const student = await findStudentForUser(req.session.user.id);
-    await run("UPDATE appointments SET status='cancelled' WHERE id=? AND student_id=? AND status='pending'", [req.params.id, student.id]);
+    await run("UPDATE appointments SET status='cancelled' WHERE id=? AND student_id=? AND status IN ('pending','approved')", [req.params.id, student.id]);
     await run("UPDATE queue SET status='cancelled' WHERE appointment_id=? AND student_id=?", [req.params.id, student.id]);
     res.redirect("/appointments");
   } catch (error) { next(error); }
@@ -206,9 +201,22 @@ app.post("/appointments/:id/status", requireAuth, requireRole("nurse"), async (r
   try {
     const { status } = req.body;
     if (!["approved", "rejected", "completed"].includes(status)) return res.status(400).send("Invalid status");
+    const appointment = await get("SELECT * FROM appointments WHERE id=?", [req.params.id]);
+    if (!appointment) return res.status(404).send("Appointment not found");
     await run("UPDATE appointments SET status=? WHERE id=?", [status, req.params.id]);
     if (status === "rejected") {
       await run("UPDATE queue SET status='cancelled' WHERE appointment_id=?", [req.params.id]);
+    } else if (status === "approved") {
+      const existingQueue = await get("SELECT id FROM queue WHERE appointment_id=?", [req.params.id]);
+      if (!existingQueue) {
+        const queueNumber = await nextQueueNumber(appointment.appointment_date);
+        await run(`INSERT INTO queue
+          (student_id,appointment_id,queue_number,queue_type,status,queue_date,reason,scheduled_at)
+          VALUES (?,?,?,?,?,?,?,?)`,
+          [appointment.student_id, appointment.id, queueNumber, "appointment", "waiting",
+            appointment.appointment_date, appointment.reason,
+            `${appointment.appointment_date}T${appointment.appointment_time}:00`]);
+      }
     } else if (status === "completed") {
       await run("UPDATE queue SET status='completed' WHERE appointment_id=?", [req.params.id]);
     }
@@ -354,6 +362,10 @@ app.post("/consultations", requireAuth, requireRole("nurse", "physician"), async
     if (!selectedQueue) return res.status(400).send("Invalid queue number.");
     const result = await run(`INSERT INTO consultations (student_id,staff_id,queue_id,symptoms,observations,assessment,medicine,recommendations) VALUES (?,?,?,?,?,?,?,?)`,
       [selectedQueue.student_id, req.session.user.id, selectedQueue.id, symptoms.trim(), observations || "", assessment || "", medicine ? medicine.trim() : "", ""]);
+    await run("UPDATE queue SET status='completed' WHERE id=?", [selectedQueue.id]);
+    if (selectedQueue.appointment_id) {
+      await run("UPDATE appointments SET status='completed' WHERE id=?", [selectedQueue.appointment_id]);
+    }
     await logActivity(req.session.user.id, "consultation_created", `Consultation ${result.id} created`);
     res.redirect("/consultations");
   } catch (error) { next(error); }
