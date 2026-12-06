@@ -261,6 +261,6 @@ AI assistance was used for implementation scaffolding, UI generation, code revie
 | Name | GitHub Username | Role |
 |---|---|---|
 | John Angelo De Vera | `geelo23` | Frontend, backend, database, testing, and deployment |
-| Rhamsus Joshua Cagampan | `cagampanrhamsus` | Frontend, testing |
+| Rhamsus Joshua Cagampan | `cagampanrhamsus` | Frontend, testing, backend |
 | Raven Kristian| `RavenKrisrian` | Full stack developer|
-| Joshua A. Taeza | `joshuataeza-c'| backend, deployment|
+| Joshua A. Taeza | `joshuataeza-c`| backend, deployment|
