@@ -42,8 +42,10 @@ School clinics commonly manage appointments, patient queues, and consultation re
 - New consultation records
 - Automatic patient name and symptom population from queue selection
 - Consultation medicine recording
+- Medicine dispensing logs with patient, medicine, quantity, date, and staff details
 - Student consultation-history display
 - Monthly reports for appointments, walk-ins, consultations, and visit reasons
+- Monthly medicine dispensing history and totals
 - Staff activity logs
 - System architecture overview page
 - Before-and-after UI/UX comparison page
@@ -158,6 +160,8 @@ The comparison highlights:
 | GET | `/consultations/new` | Create a consultation | Nurse/Physician |
 | POST | `/consultations` | Save a consultation | Nurse/Physician |
 | GET | `/consultations` | View consultation records | Nurse/Physician |
+| GET | `/dispensing` | Record and review medicine dispensing logs | Nurse/Physician |
+| POST | `/dispensing` | Save a medicine dispensing record | Nurse/Physician |
 | GET | `/reports` | View monthly reports | Nurse/Physician |
 | GET | `/api/queue` | Retrieve current queue data as JSON | Public |
 
@@ -258,6 +262,7 @@ The tests cover:
 - Nurse role authorization
 - Test database initialization
 - Public architecture and UI/UX comparison pages
+- Staff-only medicine dispensing and dispensing history
 
 ## 16. Deployment
 

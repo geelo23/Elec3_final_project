@@ -379,6 +379,57 @@ app.post("/consultations", requireAuth, requireRole("nurse", "physician"), async
   } catch (error) { next(error); }
 });
 
+app.get("/dispensing", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
+  try {
+    const queue = await all(`SELECT q.id,q.queue_number,q.student_id,u.name,s.student_number
+      FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
+      WHERE q.queue_date=CURRENT_DATE AND q.status IN ('waiting','serving','completed')
+      ORDER BY q.id`);
+    const logs = await all(`SELECT d.*,u.name AS patient_name,s.student_number,
+      m.medicine_name,staff.name AS staff_name
+      FROM dispensing_logs d
+      JOIN students s ON s.id=d.student_id
+      JOIN users u ON u.id=s.user_id
+      JOIN medicines m ON m.id=d.medicine_id
+      JOIN users staff ON staff.id=d.staff_id
+      ORDER BY d.date_dispensed DESC`);
+    res.render("medicine/index", {
+      title: "Medicine Dispensing", user: req.session.user, queue, logs, error: null
+    });
+  } catch (error) { next(error); }
+});
+
+app.post("/dispensing", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
+  try {
+    const { queueId, medicineName, quantity } = req.body;
+    const quantityValue = Number(quantity);
+    if (!queueId || !medicineName || !medicineName.trim() ||
+        !Number.isInteger(quantityValue) || quantityValue < 1) {
+      return res.status(400).send("Enter a queue number, medicine name, and a positive whole-number quantity.");
+    }
+
+    const selectedQueue = await get(
+      "SELECT * FROM queue WHERE id=? AND queue_date=CURRENT_DATE",
+      [queueId]
+    );
+    if (!selectedQueue) return res.status(400).send("Invalid queue number.");
+
+    const name = medicineName.trim();
+    let medicine = await get("SELECT id FROM medicines WHERE lower(medicine_name)=lower(?)", [name]);
+    if (!medicine) {
+      const created = await run("INSERT INTO medicines (medicine_name,description) VALUES (?,?)", [name, ""]);
+      medicine = { id: created.id };
+    }
+    await run(`INSERT INTO dispensing_logs
+      (consultation_id,student_id,medicine_id,quantity,staff_id)
+      VALUES (?,?,?,?,?)`,
+      [null, selectedQueue.student_id, medicine.id, quantityValue, req.session.user.id]);
+    await logActivity(req.session.user.id, "medicine_dispensed",
+      `Dispensed ${name} quantity ${quantityValue} to ${selectedQueue.queue_number}`);
+    res.redirect("/dispensing");
+  } catch (error) { next(error); }
+});
+
 app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {
     const month = req.query.month || new Date().toISOString().slice(0, 7);
@@ -387,10 +438,18 @@ app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, 
     const consultations = await get("SELECT COUNT(*) AS count FROM consultations WHERE substr(consultation_date,1,7)=?", [month]);
     const dispensing = await get("SELECT COUNT(*) AS count FROM dispensing_logs WHERE substr(date_dispensed,1,7)=?", [month]);
     const reasons = await all("SELECT reason,COUNT(*) AS count FROM appointments WHERE substr(appointment_date,1,7)=? GROUP BY reason ORDER BY count DESC LIMIT 5", [month]);
+    const dispensingLogs = await all(`SELECT d.*,u.name AS patient_name,m.medicine_name,staff.name AS staff_name
+      FROM dispensing_logs d
+      JOIN students s ON s.id=d.student_id
+      JOIN users u ON u.id=s.user_id
+      JOIN medicines m ON m.id=d.medicine_id
+      JOIN users staff ON staff.id=d.staff_id
+      WHERE substr(d.date_dispensed,1,7)=?
+      ORDER BY d.date_dispensed DESC`, [month]);
     res.render("reports/index", {
       title: "Monthly Reports", user: req.session.user, month,
       stats: { appointments: appointments.count, walkIns: walkIns.count, consultations: consultations.count, dispensing: dispensing.count },
-      reasons
+      reasons, dispensingLogs
     });
   } catch (error) { next(error); }
 });

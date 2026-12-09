@@ -14,4 +14,18 @@
   <table><thead><tr><th>Reason</th><th>Count</th></tr></thead><tbody><% reasons.forEach(r => { %><tr><td><%= r.reason %></td><td><%= r.count %></td></tr><% }) %></tbody></table>
   <% } %>
 </section>
+<section class="card">
+  <div class="page-heading">
+    <h2>Medicine dispensing records</h2>
+    <a href="/dispensing">Open dispensing log</a>
+  </div>
+  <% if (!dispensingLogs.length) { %><p>No medicine records for this month.</p><% } else { %>
+  <table>
+    <thead><tr><th>Date dispensed</th><th>Patient</th><th>Medicine</th><th>Quantity</th><th>Staff</th></tr></thead>
+    <tbody><% dispensingLogs.forEach(log => { %>
+      <tr><td><%= log.date_dispensed %></td><td><%= log.patient_name %></td><td><%= log.medicine_name %></td><td><%= log.quantity %></td><td><%= log.staff_name %></td></tr>
+    <% }) %></tbody>
+  </table>
+  <% } %>
+</section>
 <%- include('../partials/footer') %>

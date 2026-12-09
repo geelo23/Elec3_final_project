@@ -75,7 +75,7 @@ test("student can book an appointment", async () => {
   expect(response.status).toBe(302);
 });
 
-test("nurse login can access appointment management", async () => {
+test("nurse can access appointment management and record dispensing", async () => {
   const agent = request.agent(app);
   await agent.post("/login").type("form").send({
     email: "nurse@school.edu",
@@ -84,4 +84,33 @@ test("nurse login can access appointment management", async () => {
   const response = await agent.get("/appointment-management");
   expect(response.status).toBe(200);
   expect(response.text).toContain("Appointment Management");
+
+  const user = await run(
+    "INSERT INTO users (name,email,password,role) VALUES (?,?,?,?)",
+    ["Dispensing Test Student", "dispensing@test.edu", "unused-hash", "student"]
+  );
+  const student = await run(
+    "INSERT INTO students (user_id,student_number,course,year_level) VALUES (?,?,?,?)",
+    [user.id, "DISP-001", "BSIT", "1"]
+  );
+  const queue = await run(
+    "INSERT INTO queue (student_id,queue_number,queue_type,status,queue_date,reason) VALUES (?,?,?,?,CURRENT_DATE,?)",
+    [student.id, "Q-DISP", "walk-in", "waiting", "Test symptoms"]
+  );
+
+  const page = await agent.get("/dispensing");
+  expect(page.status).toBe(200);
+  expect(page.text).toContain("Medicine Dispensing Log");
+  expect(page.text).toContain("Q-DISP");
+
+  const saved = await agent.post("/dispensing").type("form").send({
+    queueId: queue.id,
+    medicineName: "Test medicine",
+    quantity: "2"
+  });
+  expect(saved.status).toBe(302);
+
+  const history = await agent.get("/dispensing");
+  expect(history.text).toContain("Test medicine");
+  expect(history.text).toContain("Dispensing Test Student");
 });
