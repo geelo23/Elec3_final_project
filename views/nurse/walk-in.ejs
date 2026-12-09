@@ -9,7 +9,7 @@
     <label>Student number <input name="studentNumber" required></label>
     <label>Course <input name="course"></label>
     <label>Year level <input name="yearLevel"></label>
-    <label>Date <input type="date" name="queueDate" value="<%= new Date().toISOString().slice(0,10) %>" required></label>
+    <label>Date <input type="date" name="queueDate" value="<%= today %>" required></label>
     <label>Time
       <select name="queueTime" required>
         <option value="">Select a 30-minute session</option>

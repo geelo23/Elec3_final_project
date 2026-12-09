@@ -7,6 +7,12 @@ process.env.SESSION_SECRET = "test-secret";
 const request = require("supertest");
 const app = require("../app");
 const { initializeDatabase, db, run, get } = require("../config/database");
+const { getClinicDate } = require("../utils/clinic-date");
+
+function nextClinicDate() {
+  const [year, month, day] = getClinicDate().split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1, 12)).toISOString().slice(0, 10);
+}
 
 beforeAll(async () => {
   await initializeDatabase();
@@ -67,12 +73,57 @@ test("student can book an appointment", async () => {
     course: "BSCS",
     yearLevel: "2"
   });
+  const appointmentDate = nextClinicDate();
   const response = await agent.post("/appointments").type("form").send({
-    appointmentDate: "2027-01-15",
+    appointmentDate,
     appointmentTime: "09:00",
     reason: "Routine health check"
   });
   expect(response.status).toBe(302);
+  const sameDayResponse = await agent.post("/appointments").type("form").send({
+    appointmentDate: getClinicDate(),
+    appointmentTime: "10:00",
+    reason: "Same-day appointment symptoms"
+  });
+  expect(sameDayResponse.status).toBe(302);
+
+  const appointment = await get(`SELECT a.* FROM appointments a
+    JOIN students s ON s.id=a.student_id
+    WHERE s.student_number=? AND a.appointment_date=?`, ["2026-0002", appointmentDate]);
+  const sameDayAppointment = await get(`SELECT a.* FROM appointments a
+    JOIN students s ON s.id=a.student_id
+    WHERE s.student_number=? AND a.appointment_date=?`, ["2026-0002", getClinicDate()]);
+  const nurse = request.agent(app);
+  await nurse.post("/login").type("form").send({
+    email: "nurse@school.edu",
+    password: "Password123!"
+  });
+
+  const dashboard = await nurse.get("/dashboard");
+  expect(dashboard.status).toBe(200);
+  expect(dashboard.text).toContain("Booking Student");
+
+  const pendingQueuePage = await nurse.get("/queue");
+  expect(pendingQueuePage.text).toContain("Appointments awaiting approval");
+  expect(pendingQueuePage.text).toContain("Booking Student");
+  const pendingMedicinePage = await nurse.get("/dispensing");
+  expect(pendingMedicinePage.text).toContain("Booking Student");
+  expect(pendingMedicinePage.text).toContain("pending");
+
+  await nurse.post(`/appointments/${appointment.id}/status`).type("form").send({ status: "approved" });
+  await nurse.post(`/appointments/${sameDayAppointment.id}/status`).type("form").send({ status: "approved" });
+  const queueEntry = await get("SELECT * FROM queue WHERE appointment_id=?", [appointment.id]);
+  const queuePage = await nurse.get("/queue");
+  expect(queuePage.status).toBe(200);
+  expect(queuePage.text).toContain("Booking Student");
+  expect(queuePage.text).toContain(appointmentDate);
+
+  const medicinePage = await nurse.get("/dispensing");
+  expect(medicinePage.status).toBe(200);
+  expect(medicinePage.text).toContain("Upcoming appointment requests");
+  expect(medicinePage.text).toContain("Booking Student");
+  expect(medicinePage.text).toContain(queueEntry.queue_number);
+  expect(medicinePage.text).toContain('data-symptoms="Same-day appointment symptoms"');
 });
 
 test("nurse can access appointment management and record dispensing", async () => {
@@ -85,6 +136,27 @@ test("nurse can access appointment management and record dispensing", async () =
   expect(response.status).toBe(200);
   expect(response.text).toContain("Appointment Management");
 
+  const walkIn = await agent.post("/queue").type("form").send({
+    name: "Walk-in Test Student",
+    email: "walkin@test.edu",
+    password: "Password123!",
+    studentNumber: "WALK-001",
+    course: "BSIT",
+    yearLevel: "1",
+    queueDate: getClinicDate(),
+    queueTime: "08:00",
+    reason: "Walk-in symptoms"
+  });
+  expect(walkIn.status).toBe(302);
+
+  const dashboard = await agent.get("/dashboard");
+  expect(dashboard.text).toContain("Walk-in Test Student");
+  const queuePage = await agent.get("/queue");
+  expect(queuePage.text).toContain("Walk-in Test Student");
+  const dispensingPage = await agent.get("/dispensing");
+  expect(dispensingPage.text).toContain("Walk-in Test Student");
+  expect(dispensingPage.text).toContain('data-symptoms="Walk-in symptoms"');
+
   const user = await run(
     "INSERT INTO users (name,email,password,role) VALUES (?,?,?,?)",
     ["Dispensing Test Student", "dispensing@test.edu", "unused-hash", "student"]
@@ -94,8 +166,8 @@ test("nurse can access appointment management and record dispensing", async () =
     [user.id, "DISP-001", "BSIT", "1"]
   );
   const queue = await run(
-    "INSERT INTO queue (student_id,queue_number,queue_type,status,queue_date,reason) VALUES (?,?,?,?,CURRENT_DATE,?)",
-    [student.id, "Q-DISP", "walk-in", "waiting", "Test symptoms"]
+    "INSERT INTO queue (student_id,queue_number,queue_type,status,queue_date,reason) VALUES (?,?,?,?,?,?)",
+    [student.id, "Q-DISP", "walk-in", "waiting", getClinicDate(), "Test symptoms"]
   );
 
   const page = await agent.get("/dispensing");

@@ -5,6 +5,7 @@ const bcrypt = require("bcryptjs");
 const path = require("path");
 const { db, run, get, all, initializeDatabase } = require("./config/database");
 const { requireAuth, requireRole } = require("./middleware/auth");
+const { getClinicDate, getClinicMonth } = require("./utils/clinic-date");
 
 const app = express();
 
@@ -131,18 +132,21 @@ app.post("/logout", requireAuth, async (req, res) => {
 app.get("/dashboard", requireAuth, async (req, res, next) => {
   try {
     const user = req.session.user;
+    const today = getClinicDate();
     if (user.role === "student") {
       const student = await findStudentForUser(user.id);
       if (!student) return res.redirect("/login");
       const appointments = await all(`SELECT * FROM appointments WHERE student_id=? ORDER BY appointment_date DESC,appointment_time DESC LIMIT 5`, [student.id]);
-      const queue = await get(`SELECT * FROM queue WHERE student_id=? AND queue_date=CURRENT_DATE ORDER BY id DESC LIMIT 1`, [student.id]);
+      const queue = await get(`SELECT * FROM queue WHERE student_id=? AND queue_date=? ORDER BY id DESC LIMIT 1`, [student.id, today]);
       const history = await all(`SELECT * FROM appointments WHERE student_id=? AND status='completed' ORDER BY appointment_date DESC LIMIT 5`, [student.id]);
       const consultations = await all(`SELECT * FROM consultations WHERE student_id=? ORDER BY consultation_date DESC`, [student.id]);
       return res.render("student/dashboard", { title: "Student Dashboard", user, student, appointments, queue, history, consultations });
     }
-    const appointments = await all(`SELECT a.*,u.name,s.student_number FROM appointments a JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id WHERE a.appointment_date=CURRENT_DATE ORDER BY a.appointment_time`);
-    const queue = await all(`SELECT q.*,u.name,s.student_number FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id WHERE q.queue_date=CURRENT_DATE ORDER BY q.id`);
-    const todayConsultations = await get(`SELECT COUNT(*) AS count FROM consultations WHERE date(consultation_date)=CURRENT_DATE`);
+    const appointments = await all(`SELECT a.*,u.name,s.student_number FROM appointments a JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id
+      WHERE a.appointment_date>=? AND a.status IN ('pending','approved')
+      ORDER BY a.appointment_date,a.appointment_time LIMIT 20`, [today]);
+    const queue = await all(`SELECT q.*,u.name,s.student_number FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id WHERE q.queue_date=? ORDER BY q.id`, [today]);
+    const todayConsultations = await get(`SELECT COUNT(*) AS count FROM consultations WHERE date(consultation_date,'+8 hours')=?`, [today]);
     res.render("staff/dashboard", { title: "Clinic Dashboard", user, appointments, queue, todayConsultations: todayConsultations.count });
   } catch (error) { next(error); }
 });
@@ -166,7 +170,7 @@ app.post("/appointments", requireAuth, requireRole("student"), async (req, res, 
     if (!appointmentDate || !appointmentTime || !reason || !reason.trim()) {
       return res.status(400).render("student/book", { title: "Book Appointment", user: req.session.user, error: "Please complete every field." });
     }
-    if (appointmentDate < new Date().toISOString().slice(0, 10)) {
+    if (appointmentDate < getClinicDate()) {
       return res.status(400).render("student/book", { title: "Book Appointment", user: req.session.user, error: "Appointment date cannot be in the past." });
     }
     const student = await findStudentForUser(req.session.user.id);
@@ -235,25 +239,32 @@ app.post("/appointments/:id/status", requireAuth, requireRole("nurse"), async (r
 
 app.get("/queue", requireAuth, async (req, res, next) => {
   try {
-    const selectedDate = new Date().toISOString().slice(0, 10);
+    const selectedDate = getClinicDate();
+    const isStudent = req.session.user.role === "student";
+    const student = isStudent ? await findStudentForUser(req.session.user.id) : null;
     const queue = await all(`SELECT q.*,u.name,s.student_number
       FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
-      WHERE q.queue_date=? ORDER BY COALESCE(q.scheduled_at,q.created_at),q.id`,
-      [selectedDate]);
-    const student = req.session.user.role === "student" ? await findStudentForUser(req.session.user.id) : null;
-    res.render("queue/index", { title: "Patient Queue", user: req.session.user, queue, student, selectedDate });
+      WHERE q.queue_date>=? ${isStudent ? "AND q.student_id=?" : ""}
+      ORDER BY q.queue_date,COALESCE(q.scheduled_at,q.created_at),q.id`,
+      isStudent ? [selectedDate, student.id] : [selectedDate]);
+    const todayQueue = queue.filter((entry) => entry.queue_date === selectedDate);
+    const pendingAppointments = isStudent ? [] : await all(`SELECT a.*,u.name,s.student_number
+        FROM appointments a JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id
+        WHERE a.appointment_date>=? AND a.status='pending'
+        ORDER BY a.appointment_date,a.appointment_time`, [selectedDate]);
+    res.render("queue/index", { title: "Patient Queue", user: req.session.user, queue, todayQueue, student, selectedDate, pendingAppointments });
   } catch (error) { next(error); }
 });
 
 app.get("/calendar", requireAuth, async (req, res, next) => {
   try {
-    const startDate = req.query.date || new Date().toISOString().slice(0, 10);
+    const startDate = req.query.date || getClinicDate();
     const start = new Date(`${startDate}T12:00:00`);
     const dayIndex = start.getDay();
     start.setDate(start.getDate() - (dayIndex === 0 ? 6 : dayIndex - 1));
     const end = new Date(start);
     end.setDate(end.getDate() + 6);
-    const formatDate = (date) => date.toISOString().slice(0, 10);
+    const formatDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     const week = [];
     for (let index = 0; index < 7; index++) {
       const date = new Date(start);
@@ -276,25 +287,26 @@ app.get("/calendar", requireAuth, async (req, res, next) => {
 app.get("/queue/register", requireAuth, requireRole("nurse"), async (req, res, next) => {
   try {
     const students = await all(`SELECT s.*,u.name,u.email FROM students s JOIN users u ON u.id=s.user_id ORDER BY u.name`);
-    res.render("nurse/walk-in", { title: "Walk-in Registration", user: req.session.user, students, error: null });
+    res.render("nurse/walk-in", { title: "Walk-in Registration", user: req.session.user, students, today: getClinicDate(), error: null });
   } catch (error) { next(error); }
 });
 
 app.post("/queue", requireAuth, requireRole("nurse"), async (req, res, next) => {
   try {
+    const today = getClinicDate();
     const { name, email, password, studentNumber, course, yearLevel, queueDate, queueTime, reason } = req.body;
     if (!name || !email || !password || !studentNumber || !queueDate || !queueTime || !reason || !reason.trim()) {
       return res.status(400).render("nurse/walk-in", {
-        title: "Walk-in Registration", user: req.session.user,
+        title: "Walk-in Registration", user: req.session.user, today,
         error: "Patient details, date, time, and symptoms are required."
       });
     }
-    if (queueDate < new Date().toISOString().slice(0, 10)) {
-      return res.status(400).render("nurse/walk-in", { title: "Walk-in Registration", user: req.session.user, error: "The walk-in date cannot be in the past." });
+    if (queueDate < today) {
+      return res.status(400).render("nurse/walk-in", { title: "Walk-in Registration", user: req.session.user, today, error: "The walk-in date cannot be in the past." });
     }
     if (await hasSessionConflict(queueDate, queueTime)) {
       return res.status(409).render("nurse/walk-in", {
-        title: "Walk-in Registration", user: req.session.user,
+        title: "Walk-in Registration", user: req.session.user, today,
         error: "This 30-minute session conflicts with an appointment or existing queue entry."
       });
     }
@@ -302,14 +314,14 @@ app.post("/queue", requireAuth, requireRole("nurse"), async (req, res, next) => 
     const existingUser = await get("SELECT id FROM users WHERE email=?", [normalizedEmail]);
     if (existingUser) {
       return res.status(409).render("nurse/walk-in", {
-        title: "Walk-in Registration", user: req.session.user,
+        title: "Walk-in Registration", user: req.session.user, today,
         error: "That email is already registered."
       });
     }
     const existingStudent = await get("SELECT id FROM students WHERE student_number=?", [studentNumber.trim()]);
     if (existingStudent) {
       return res.status(409).render("nurse/walk-in", {
-        title: "Walk-in Registration", user: req.session.user,
+        title: "Walk-in Registration", user: req.session.user, today,
         error: "That student number is already registered."
       });
     }
@@ -332,6 +344,11 @@ app.post("/queue/:id/status", requireAuth, requireRole("nurse", "physician"), as
   try {
     const { status } = req.body;
     if (!["waiting", "serving", "completed", "skipped", "cancelled"].includes(status)) return res.status(400).send("Invalid status");
+    const entry = await get("SELECT queue_date FROM queue WHERE id=?", [req.params.id]);
+    if (!entry) return res.status(404).send("Queue entry not found");
+    if (entry.queue_date !== getClinicDate()) {
+      return res.status(400).send("Queue status can only be updated on its scheduled date.");
+    }
     await run("UPDATE queue SET status=? WHERE id=?", [status, req.params.id]);
     await logActivity(req.session.user.id, "queue_status", `Queue ${req.params.id} changed to ${status}`);
     res.redirect("/queue");
@@ -340,10 +357,18 @@ app.post("/queue/:id/status", requireAuth, requireRole("nurse", "physician"), as
 
 app.get("/dispensing", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {
-    const queue = await all(`SELECT q.id,q.queue_number,q.student_id,u.name,s.student_number
+    const today = getClinicDate();
+    const queue = await all(`SELECT q.id,q.queue_number,q.student_id,q.reason,u.name,s.student_number
       FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
-      WHERE q.queue_date=CURRENT_DATE AND q.status IN ('waiting','serving')
-      ORDER BY q.id`);
+      WHERE q.queue_date=? AND q.status IN ('waiting','serving')
+      ORDER BY q.id`, [today]);
+    const scheduledAppointments = await all(`SELECT a.*,q.queue_number,u.name,s.student_number
+      FROM appointments a
+      JOIN students s ON s.id=a.student_id
+      JOIN users u ON u.id=s.user_id
+      LEFT JOIN queue q ON q.appointment_id=a.id
+      WHERE a.appointment_date>=? AND a.status IN ('pending','approved')
+      ORDER BY a.appointment_date,a.appointment_time`, [today]);
     const logs = await all(`SELECT d.*,u.name AS patient_name,s.student_number,
       m.medicine_name,staff.name AS staff_name,c.symptoms,c.observations,c.assessment
       FROM dispensing_logs d
@@ -354,7 +379,7 @@ app.get("/dispensing", requireAuth, requireRole("nurse", "physician"), async (re
       LEFT JOIN consultations c ON c.id=d.consultation_id
       ORDER BY d.date_dispensed DESC`);
     res.render("medicine/index", {
-      title: "Medicine Dispensing", user: req.session.user, queue, logs, error: null
+      title: "Medicine Dispensing", user: req.session.user, queue, logs, scheduledAppointments, error: null
     });
   } catch (error) { next(error); }
 });
@@ -369,8 +394,8 @@ app.post("/dispensing", requireAuth, requireRole("nurse", "physician"), async (r
     }
 
     const selectedQueue = await get(
-      "SELECT * FROM queue WHERE id=? AND queue_date=CURRENT_DATE AND status IN ('waiting','serving')",
-      [queueId]
+      "SELECT * FROM queue WHERE id=? AND queue_date=? AND status IN ('waiting','serving')",
+      [queueId, getClinicDate()]
     );
     if (!selectedQueue) return res.status(400).send("Invalid queue number.");
 
@@ -402,11 +427,11 @@ app.post("/dispensing", requireAuth, requireRole("nurse", "physician"), async (r
 
 app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {
-    const month = req.query.month || new Date().toISOString().slice(0, 7);
+    const month = req.query.month || getClinicMonth();
     const appointments = await get("SELECT COUNT(*) AS count FROM appointments WHERE substr(appointment_date,1,7)=?", [month]);
     const walkIns = await get("SELECT COUNT(*) AS count FROM queue WHERE queue_type='walk-in' AND substr(queue_date,1,7)=?", [month]);
-    const consultations = await get("SELECT COUNT(*) AS count FROM consultations WHERE substr(consultation_date,1,7)=?", [month]);
-    const dispensing = await get("SELECT COUNT(*) AS count FROM dispensing_logs WHERE substr(date_dispensed,1,7)=?", [month]);
+    const consultations = await get("SELECT COUNT(*) AS count FROM consultations WHERE substr(datetime(consultation_date,'+8 hours'),1,7)=?", [month]);
+    const dispensing = await get("SELECT COUNT(*) AS count FROM dispensing_logs WHERE substr(datetime(date_dispensed,'+8 hours'),1,7)=?", [month]);
     const reasons = await all("SELECT reason,COUNT(*) AS count FROM appointments WHERE substr(appointment_date,1,7)=? GROUP BY reason ORDER BY count DESC LIMIT 5", [month]);
     const dispensingLogs = await all(`SELECT d.*,u.name AS patient_name,m.medicine_name,staff.name AS staff_name
       FROM dispensing_logs d
@@ -414,7 +439,7 @@ app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, 
       JOIN users u ON u.id=s.user_id
       JOIN medicines m ON m.id=d.medicine_id
       JOIN users staff ON staff.id=d.staff_id
-      WHERE substr(d.date_dispensed,1,7)=?
+      WHERE substr(datetime(d.date_dispensed,'+8 hours'),1,7)=?
       ORDER BY d.date_dispensed DESC`, [month]);
     res.render("reports/index", {
       title: "Monthly Reports", user: req.session.user, month,
@@ -426,7 +451,7 @@ app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, 
 
 app.get("/api/queue", async (req, res, next) => {
   try {
-    const queue = await all(`SELECT q.*,u.name FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id WHERE q.queue_date=CURRENT_DATE ORDER BY q.id`);
+    const queue = await all(`SELECT q.*,u.name FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id WHERE q.queue_date=? ORDER BY q.id`, [getClinicDate()]);
     res.json(queue);
   } catch (error) { next(error); }
 });

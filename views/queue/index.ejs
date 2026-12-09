@@ -3,27 +3,36 @@
 <div class="grid queue-grid">
   <section class="card serving-card">
     <h2>Now serving</h2>
-    <% const serving = queue.find(q => q.status === 'serving'); %>
+    <% const serving = todayQueue.find(q => q.status === 'serving'); %>
     <% if (serving) { %><strong class="queue-number"><%= serving.queue_number %></strong><p><%= serving.name %></p><% } else { %><strong class="queue-number">—</strong><p>No patient currently serving</p><% } %>
   </section>
   <section class="card">
     <h2>Waiting list</h2>
     <div class="waiting-list">
-      <% queue.filter(q => q.status === 'waiting').forEach(q => { %>
+      <% todayQueue.filter(q => q.status === 'waiting').forEach(q => { %>
         <div class="waiting-item"><strong><%= q.queue_number %></strong><span><%= q.name %></span></div>
       <% }) %>
-      <% if (!queue.some(q => q.status === 'waiting')) { %><p>No waiting patients.</p><% } %>
+      <% if (!todayQueue.some(q => q.status === 'waiting')) { %><p>No waiting patients.</p><% } %>
     </div>
   </section>
 </div>
 <section class="card">
-  <h2>All queues — <%= selectedDate %></h2>
-  <table><thead><tr><th>Time</th><th>Number</th><th>Patient</th><th>Type</th><th>Reason / symptoms</th><th>Status</th><% if (user.role !== 'student') { %><th>Update</th><% } %></tr></thead><tbody>
-  <% queue.forEach(q => { %><tr><td><%= q.scheduled_at ? q.scheduled_at.slice(11,16) : '—' %></td><td><strong><%= q.queue_number %></strong></td><td><%= q.name %></td><td><%= q.queue_type %></td><td><%= q.reason || '—' %></td><td><span class="badge <%= q.status %>"><%= q.status %></span></td>
-    <% if (user.role !== 'student') { %><td><form method="post" action="/queue/<%= q.id %>/status"><select name="status">
+  <h2>Queues scheduled today and upcoming</h2>
+  <% if (!queue.length) { %><p>No active or upcoming queue entries.</p><% } else { %>
+  <table><thead><tr><th>Date</th><th>Time</th><th>Number</th><th>Patient</th><th>Type</th><th>Reason / symptoms</th><th>Status</th><% if (user.role !== 'student') { %><th>Update</th><% } %></tr></thead><tbody>
+  <% queue.forEach(q => { %><tr><td><%= q.queue_date %></td><td><%= q.scheduled_at ? q.scheduled_at.slice(11,16) : '—' %></td><td><strong><%= q.queue_number %></strong></td><td><%= q.name %></td><td><%= q.queue_type %></td><td><%= q.reason || '—' %></td><td><span class="badge <%= q.status %>"><%= q.status %></span></td>
+    <% if (user.role !== 'student') { %><td><% if (q.queue_date === selectedDate) { %><form method="post" action="/queue/<%= q.id %>/status"><select name="status">
       <% ['waiting','serving','completed','skipped','cancelled'].forEach(s => { %><option value="<%= s %>" <%= q.status === s ? 'selected' : '' %>><%= s %></option><% }) %>
-    </select><button type="submit">Update</button></form></td><% } %>
-  </tr><% }) %></tbody></table>
+    </select><button type="submit">Update</button></form><% } else { %>Scheduled<% } %></td><% } %>
+  </tr><% }) %></tbody></table><% } %>
 </section>
+<% if (user.role !== 'student' && pendingAppointments.length) { %>
+<section class="card">
+  <h2>Appointments awaiting approval</h2>
+  <table><thead><tr><th>Date</th><th>Time</th><th>Student</th><th>Reason</th><th>Status</th></tr></thead><tbody>
+  <% pendingAppointments.forEach(a => { %><tr><td><%= a.appointment_date %></td><td><%= a.appointment_time %></td><td><%= a.name %> <small>(<%= a.student_number %>)</small></td><td><%= a.reason %></td><td><span class="badge pending">pending approval</span></td></tr><% }) %>
+  </tbody></table>
+</section>
+<% } %>
 <script>setInterval(() => location.reload(), 15000)</script>
 <%- include('../partials/footer') %>
