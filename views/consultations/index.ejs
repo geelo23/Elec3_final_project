@@ -1,9 +1,0 @@
-<%- include('../partials/header') %>
-<div class="page-heading"><h1>Consultation Records</h1><a class="button" href="/consultations/new">New consultation</a></div>
-<section class="card">
-  <% if (!records.length) { %><p>No consultation records.</p><% } else { %>
-  <table><thead><tr><th>Date</th><th>Patient</th><th>Symptoms</th><th>Observations</th><th>Assessment</th><th>Medicine</th><th>Staff</th></tr></thead><tbody>
-  <% records.forEach(c => { %><tr><td><%= c.consultation_date %></td><td><%= c.patient_name %><br><small><%= c.student_number %></small></td><td><%= c.symptoms %></td><td><%= c.observations || '—' %></td><td><%= c.assessment || '—' %></td><td><%= c.medicine || '—' %></td><td><%= c.staff_name %></td></tr><% }) %>
-  </tbody></table><% } %>
-</section>
-<%- include('../partials/footer') %>

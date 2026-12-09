@@ -39,9 +39,8 @@ School clinics commonly manage appointments, patient queues, and consultation re
 - Automatic queue-number generation
 - Weekly queue calendar with date-based schedule entries
 - Queue status management
-- New consultation records
+- Consultation notes and medicine dispensing recorded together from the selected queue entry
 - Automatic patient name and symptom population from queue selection
-- Consultation medicine recording
 - Medicine dispensing logs with patient, medicine, quantity, date, and staff details
 - Student consultation-history display
 - Monthly reports for appointments, walk-ins, consultations, and visit reasons
@@ -109,9 +108,9 @@ The main architecture areas are:
 2. The student submits an appointment request for an available 30-minute session.
 3. The nurse approves or rejects the request.
 4. Approval creates a queue entry and schedule entry.
-5. The nurse or physician opens the queue and records a consultation.
-6. Saving the consultation automatically marks the queue and appointment completed.
-7. The student can view the appointment and consultation record.
+5. The nurse or physician selects the queue entry on Medicine Dispensing and records symptoms, observations, assessment, medicine, and quantity.
+6. Saving marks the queue and appointment completed and records the consultation and dispensing log.
+7. The student can view the consultation record.
 8. Staff can view monthly clinic activity.
 
 ## 7. Required Programming Concepts
@@ -157,11 +156,8 @@ The comparison highlights:
 | GET | `/queue` | View the patient queue | Authenticated |
 | POST | `/queue/:id/status` | Update queue status | Staff |
 | GET | `/calendar` | View the weekly queue calendar | Authenticated |
-| GET | `/consultations/new` | Create a consultation | Nurse/Physician |
-| POST | `/consultations` | Save a consultation | Nurse/Physician |
-| GET | `/consultations` | View consultation records | Nurse/Physician |
-| GET | `/dispensing` | Record and review medicine dispensing logs | Nurse/Physician |
-| POST | `/dispensing` | Save a medicine dispensing record | Nurse/Physician |
+| GET | `/dispensing` | Record consultation details and review dispensing logs | Nurse/Physician |
+| POST | `/dispensing` | Save consultation and medicine dispensing record | Nurse/Physician |
 | GET | `/reports` | View monthly reports | Nurse/Physician |
 | GET | `/api/queue` | Retrieve current queue data as JSON | Public |
 

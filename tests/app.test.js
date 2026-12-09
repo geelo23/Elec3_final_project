@@ -6,7 +6,7 @@ process.env.SESSION_SECRET = "test-secret";
 
 const request = require("supertest");
 const app = require("../app");
-const { initializeDatabase, db, run } = require("../config/database");
+const { initializeDatabase, db, run, get } = require("../config/database");
 
 beforeAll(async () => {
   await initializeDatabase();
@@ -105,6 +105,9 @@ test("nurse can access appointment management and record dispensing", async () =
 
   const saved = await agent.post("/dispensing").type("form").send({
     queueId: queue.id,
+    symptoms: "Headache",
+    observations: "Alert and responsive",
+    assessment: "Mild headache",
     medicineName: "Test medicine",
     quantity: "2"
   });
@@ -113,4 +116,11 @@ test("nurse can access appointment management and record dispensing", async () =
   const history = await agent.get("/dispensing");
   expect(history.text).toContain("Test medicine");
   expect(history.text).toContain("Dispensing Test Student");
+  expect(history.text).toContain("Alert and responsive");
+
+  const completedQueue = await get("SELECT status FROM queue WHERE id=?", [queue.id]);
+  expect(completedQueue.status).toBe("completed");
+  const consultation = await get("SELECT * FROM consultations WHERE queue_id=?", [queue.id]);
+  expect(consultation.symptoms).toBe("Headache");
+  expect(consultation.assessment).toBe("Mild headache");
 });

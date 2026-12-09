@@ -1,17 +1,26 @@
 <%- include('../partials/header') %>
 <h1>Medicine Dispensing Log</h1>
 <section class="card narrow">
-  <h2>Record medicine dispensed</h2>
+  <h2>Record consultation and medicine dispensed</h2>
   <% if (error) { %><div class="alert error"><%= error %></div><% } %>
   <form method="post" action="/dispensing">
     <label>Queue number
       <select id="queueId" name="queueId" required>
         <option value="">Select queue number</option>
-        <% queue.forEach(q => { %><option value="<%= q.id %>" data-name="<%= q.name %>"><%= q.queue_number %> — <%= q.name %></option><% }) %>
+        <% queue.forEach(q => { %><option value="<%= q.id %>" data-name="<%= q.name %>" data-symptoms="<%= q.reason || '' %>"><%= q.queue_number %> — <%= q.name %></option><% }) %>
       </select>
     </label>
     <label>Patient name
       <input id="patientName" type="text" readonly placeholder="Automatically filled from queue">
+    </label>
+    <label>Reported symptoms
+      <textarea id="symptoms" name="symptoms" required placeholder="Describe the patient's reported symptoms"></textarea>
+    </label>
+    <label>Observations
+      <textarea name="observations" placeholder="Enter clinical observations"></textarea>
+    </label>
+    <label>Assessment
+      <textarea name="assessment" placeholder="Enter the assessment"></textarea>
     </label>
     <label>Medicine name
       <input type="text" name="medicineName" maxlength="120" required placeholder="Enter medicine name">
@@ -27,13 +36,16 @@
   <h2>Dispensing history</h2>
   <% if (!logs.length) { %><p>No medicine dispensing records yet.</p><% } else { %>
     <table>
-      <thead><tr><th>Date dispensed</th><th>Patient</th><th>Student number</th><th>Medicine</th><th>Quantity</th><th>Staff</th></tr></thead>
+      <thead><tr><th>Date dispensed</th><th>Patient</th><th>Student number</th><th>Symptoms</th><th>Observations</th><th>Assessment</th><th>Medicine</th><th>Quantity</th><th>Staff</th></tr></thead>
       <tbody>
         <% logs.forEach(log => { %>
           <tr>
             <td><%= log.date_dispensed %></td>
             <td><%= log.patient_name %></td>
             <td><%= log.student_number %></td>
+            <td><%= log.symptoms || '—' %></td>
+            <td><%= log.observations || '—' %></td>
+            <td><%= log.assessment || '—' %></td>
             <td><%= log.medicine_name %></td>
             <td><%= log.quantity %></td>
             <td><%= log.staff_name %></td>
@@ -48,6 +60,7 @@
   queueSelect.addEventListener("change", () => {
     const option = queueSelect.options[queueSelect.selectedIndex];
     document.getElementById("patientName").value = option.dataset.name || "";
+    document.getElementById("symptoms").value = option.dataset.symptoms || "";
   });
 </script>
 <%- include('../partials/footer') %>

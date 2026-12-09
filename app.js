@@ -338,60 +338,20 @@ app.post("/queue/:id/status", requireAuth, requireRole("nurse", "physician"), as
   } catch (error) { next(error); }
 });
 
-app.get("/consultations", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
-  try {
-    const records = await all(`SELECT c.*,u.name AS patient_name,s.student_number,staff.name AS staff_name
-      FROM consultations c JOIN students s ON s.id=c.student_id JOIN users u ON u.id=s.user_id
-      JOIN users staff ON staff.id=c.staff_id ORDER BY c.consultation_date DESC`);
-    res.render("consultations/index", { title: "Consultation Records", user: req.session.user, records });
-  } catch (error) { next(error); }
-});
-
-app.get("/consultations/new", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
-  try {
-    const queue = await all(`SELECT q.id,q.queue_number,q.student_id,q.reason,u.name,s.student_number
-      FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
-      WHERE q.queue_date=CURRENT_DATE AND q.status IN ('waiting','serving')
-      ORDER BY q.id`);
-    res.render("consultations/new", { title: "New Consultation", user: req.session.user, queue, error: null });
-  } catch (error) { next(error); }
-});
-
-app.post("/consultations", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
-  try {
-    const { queueId, symptoms, observations, assessment, medicine } = req.body;
-    if (!queueId || !symptoms || !symptoms.trim()) {
-      const queue = await all(`SELECT q.id,q.queue_number,q.student_id,q.reason,u.name,s.student_number
-        FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
-        WHERE q.queue_date=CURRENT_DATE AND q.status IN ('waiting','serving') ORDER BY q.id`);
-      return res.status(400).render("consultations/new", { title: "New Consultation", user: req.session.user, queue, error: "Queue number and symptoms are required." });
-    }
-    const selectedQueue = await get("SELECT * FROM queue WHERE id=? AND queue_date=CURRENT_DATE", [queueId]);
-    if (!selectedQueue) return res.status(400).send("Invalid queue number.");
-    const result = await run(`INSERT INTO consultations (student_id,staff_id,queue_id,symptoms,observations,assessment,medicine,recommendations) VALUES (?,?,?,?,?,?,?,?)`,
-      [selectedQueue.student_id, req.session.user.id, selectedQueue.id, symptoms.trim(), observations || "", assessment || "", medicine ? medicine.trim() : "", ""]);
-    await run("UPDATE queue SET status='completed' WHERE id=?", [selectedQueue.id]);
-    if (selectedQueue.appointment_id) {
-      await run("UPDATE appointments SET status='completed' WHERE id=?", [selectedQueue.appointment_id]);
-    }
-    await logActivity(req.session.user.id, "consultation_created", `Consultation ${result.id} created`);
-    res.redirect("/consultations");
-  } catch (error) { next(error); }
-});
-
 app.get("/dispensing", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {
     const queue = await all(`SELECT q.id,q.queue_number,q.student_id,u.name,s.student_number
       FROM queue q JOIN students s ON s.id=q.student_id JOIN users u ON u.id=s.user_id
-      WHERE q.queue_date=CURRENT_DATE AND q.status IN ('waiting','serving','completed')
+      WHERE q.queue_date=CURRENT_DATE AND q.status IN ('waiting','serving')
       ORDER BY q.id`);
     const logs = await all(`SELECT d.*,u.name AS patient_name,s.student_number,
-      m.medicine_name,staff.name AS staff_name
+      m.medicine_name,staff.name AS staff_name,c.symptoms,c.observations,c.assessment
       FROM dispensing_logs d
       JOIN students s ON s.id=d.student_id
       JOIN users u ON u.id=s.user_id
       JOIN medicines m ON m.id=d.medicine_id
       JOIN users staff ON staff.id=d.staff_id
+      LEFT JOIN consultations c ON c.id=d.consultation_id
       ORDER BY d.date_dispensed DESC`);
     res.render("medicine/index", {
       title: "Medicine Dispensing", user: req.session.user, queue, logs, error: null
@@ -401,15 +361,15 @@ app.get("/dispensing", requireAuth, requireRole("nurse", "physician"), async (re
 
 app.post("/dispensing", requireAuth, requireRole("nurse", "physician"), async (req, res, next) => {
   try {
-    const { queueId, medicineName, quantity } = req.body;
+    const { queueId, symptoms, observations, assessment, medicineName, quantity } = req.body;
     const quantityValue = Number(quantity);
-    if (!queueId || !medicineName || !medicineName.trim() ||
+    if (!queueId || !symptoms || !symptoms.trim() || !medicineName || !medicineName.trim() ||
         !Number.isInteger(quantityValue) || quantityValue < 1) {
-      return res.status(400).send("Enter a queue number, medicine name, and a positive whole-number quantity.");
+      return res.status(400).send("Enter a queue number, reported symptoms, medicine name, and a positive whole-number quantity.");
     }
 
     const selectedQueue = await get(
-      "SELECT * FROM queue WHERE id=? AND queue_date=CURRENT_DATE",
+      "SELECT * FROM queue WHERE id=? AND queue_date=CURRENT_DATE AND status IN ('waiting','serving')",
       [queueId]
     );
     if (!selectedQueue) return res.status(400).send("Invalid queue number.");
@@ -420,12 +380,22 @@ app.post("/dispensing", requireAuth, requireRole("nurse", "physician"), async (r
       const created = await run("INSERT INTO medicines (medicine_name,description) VALUES (?,?)", [name, ""]);
       medicine = { id: created.id };
     }
+    const consultation = await run(`INSERT INTO consultations
+      (student_id,staff_id,queue_id,symptoms,observations,assessment,medicine,recommendations)
+      VALUES (?,?,?,?,?,?,?,?)`,
+      [selectedQueue.student_id, req.session.user.id, selectedQueue.id,
+        symptoms.trim(), observations ? observations.trim() : "",
+        assessment ? assessment.trim() : "", name, ""]);
     await run(`INSERT INTO dispensing_logs
       (consultation_id,student_id,medicine_id,quantity,staff_id)
       VALUES (?,?,?,?,?)`,
-      [null, selectedQueue.student_id, medicine.id, quantityValue, req.session.user.id]);
+      [consultation.id, selectedQueue.student_id, medicine.id, quantityValue, req.session.user.id]);
+    await run("UPDATE queue SET status='completed' WHERE id=?", [selectedQueue.id]);
+    if (selectedQueue.appointment_id) {
+      await run("UPDATE appointments SET status='completed' WHERE id=?", [selectedQueue.appointment_id]);
+    }
     await logActivity(req.session.user.id, "medicine_dispensed",
-      `Dispensed ${name} quantity ${quantityValue} to ${selectedQueue.queue_number}`);
+      `Recorded consultation and dispensed ${name} quantity ${quantityValue} to ${selectedQueue.queue_number}`);
     res.redirect("/dispensing");
   } catch (error) { next(error); }
 });
