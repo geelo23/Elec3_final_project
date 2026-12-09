@@ -45,6 +45,8 @@ School clinics commonly manage appointments, patient queues, and consultation re
 - Student consultation-history display
 - Monthly reports for appointments, walk-ins, consultations, and visit reasons
 - Staff activity logs
+- System architecture overview page
+- Before-and-after UI/UX comparison page
 - Responsive interface
 - Jest and Supertest API/page tests
 
@@ -122,7 +124,19 @@ The main architecture areas are:
 | Middleware | Session authentication and role restrictions |
 | CRUD | Student appointments, queue entries, consultations, and staff updates |
 
-## 8. REST and Application Routes
+## 8. AI Slop vs. Engineered UI/UX
+
+The side-by-side comparison page demonstrates how appointment booking improves from an unstructured paper-style process to a validated, role-aware digital workflow.
+
+**In the deployed system:** [/compare](https://school-clinic-system-729z.onrender.com/compare)
+
+The comparison highlights:
+
+- Scattered paper or message-based requests versus one structured booking flow
+- Missing slot checks versus 30-minute schedule-conflict validation
+- Manual status follow-up versus approval, queue, and consultation status tracking
+
+## 9. REST and Application Routes
 
 | Method | Path | Description | Access |
 |---|---|---|---|
@@ -130,6 +144,8 @@ The main architecture areas are:
 | POST | `/login` | Authenticate a user | Public |
 | POST | `/logout` | End a session | Authenticated |
 | GET | `/dashboard` | Role-based dashboard | Authenticated |
+| GET | `/architecture` | View the system architecture overview | Public |
+| GET | `/compare` | View the before-and-after UI/UX comparison | Public |
 | GET | `/appointments/book` | Appointment booking page | Student |
 | POST | `/appointments` | Submit an appointment request | Student |
 | POST | `/appointments/:id/cancel` | Cancel an appointment | Student |
@@ -145,7 +161,24 @@ The main architecture areas are:
 | GET | `/reports` | View monthly reports | Nurse/Physician |
 | GET | `/api/queue` | Retrieve current queue data as JSON | Public |
 
-## 9. Database Structure
+## 10. System Architecture Page
+
+The architecture page is available within the deployed application and documents how users, web pages, Express routes, middleware, business rules, and SQLite fit together.
+
+**In the deployed system:** [/architecture](https://school-clinic-system-729z.onrender.com/architecture)
+
+The page includes:
+
+- User and browser layer
+- Express application and EJS views
+- Authentication, role authorization, and validation layer
+- SQLite data layer and core tables
+- Appointment-to-consultation workflow
+- Render deployment notes
+
+The route is implemented in `app.js`, and its view is in `views/architecture.ejs`.
+
+## 11. Database Structure
 
 SQLite is used for persistent application data.
 
@@ -168,7 +201,7 @@ database/clinic.sqlite
 
 The SQLite file is excluded from Git and is created automatically when the application starts.
 
-## 10. Installation and Local Run
+## 12. Installation and Local Run
 
 Requirements:
 
@@ -189,7 +222,7 @@ For development with automatic restart:
 npm run dev
 ```
 
-## 11. Environment Variables
+## 13. Environment Variables
 
 | Variable | Purpose |
 |---|---|
@@ -199,7 +232,7 @@ npm run dev
 
 Create a local `.env` file using `.env.example` as a guide.
 
-## 12. Test Accounts
+## 14. Test Accounts
 
 | Account | Email | Password | Role |
 |---|---|---|---|
@@ -208,7 +241,7 @@ Create a local `.env` file using `.env.example` as a guide.
 
 Students must use the student registration page or be registered by the nurse through walk-in registration.
 
-## 13. Testing
+## 15. Testing
 
 Run the Jest and Supertest suite:
 
@@ -224,8 +257,9 @@ The tests cover:
 - Appointment booking
 - Nurse role authorization
 - Test database initialization
+- Public architecture and UI/UX comparison pages
 
-## 14. Deployment
+## 16. Deployment
 
 The application is deployed on Render.
 
@@ -243,7 +277,7 @@ Configuration is documented in `render.yaml`.
 
 The free Render deployment currently uses temporary SQLite storage. A Render persistent disk is required for permanent database storage across restarts and redeployments.
 
-## 15. Security and Privacy
+## 17. Security and Privacy
 
 - Passwords are hashed and never stored as plain text.
 - Sessions are HTTP-only and protected using a session secret.
@@ -252,11 +286,11 @@ The free Render deployment currently uses temporary SQLite storage. A Render per
 - Appointment and queue updates validate supported statuses.
 - Booking and walk-in sessions use overlap validation to prevent 30-minute conflicts.
 
-## 16. AI Usage Disclosure
+## 18. AI Usage Disclosure
 
 AI assistance was used for implementation scaffolding, UI generation, code review, and documentation support. Routes, forms, database changes, authorization behavior, tests, and deployment settings were reviewed and run locally by the project team.
 
-## 17. Contributors
+## 19. Contributors
 
 | Name | GitHub Username | Role |
 |---|---|---|

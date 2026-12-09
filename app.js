@@ -75,6 +75,14 @@ async function nextQueueNumber(date) {
 
 app.get("/", (req, res) => res.redirect(req.session.user ? "/dashboard" : "/login"));
 
+app.get("/architecture", (req, res) => {
+  res.render("architecture", { title: "System Architecture", user: req.session.user || null });
+});
+
+app.get("/compare", (req, res) => {
+  res.render("compare", { title: "AI Slop vs. Engineered UI/UX", user: req.session.user || null });
+});
+
 app.get("/login", (req, res) => {
   if (req.session.user) return res.redirect("/dashboard");
   res.render("auth/login", { title: "Login", error: null, user: null });

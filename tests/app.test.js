@@ -30,6 +30,16 @@ test("login page is accessible", async () => {
   expect(response.text).toContain("School Clinic Login");
 });
 
+test("architecture and UI/UX comparison pages are available", async () => {
+  const architecture = await request(app).get("/architecture");
+  expect(architecture.status).toBe(200);
+  expect(architecture.text).toContain("School Clinic System Architecture");
+
+  const comparison = await request(app).get("/compare");
+  expect(comparison.status).toBe(200);
+  expect(comparison.text).toContain("AI Slop vs. Engineered UI/UX");
+});
+
 test("student can register and access dashboard", async () => {
   const agent = request.agent(app);
   const register = await agent.post("/register").type("form").send({

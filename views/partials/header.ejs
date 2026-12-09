@@ -9,8 +9,8 @@
 <body>
   <header class="topbar">
     <a class="brand" href="/dashboard">School Clinic</a>
-    <% if (user) { %>
-      <nav>
+    <nav>
+      <% if (user) { %>
         <% if (user.role === 'student') { %>
           <a href="/dashboard">Dashboard</a>
           <a href="/appointments/book">Book</a>
@@ -25,7 +25,11 @@
           <a href="/consultations">Consultations</a>
           <a href="/reports">Reports</a>
         <% } %>
-      </nav>
+      <% } %>
+      <a href="/architecture">Architecture</a>
+      <a href="/compare">UI/UX</a>
+    </nav>
+    <% if (user) { %>
       <div class="profile">
         <span><%= user.name %></span>
         <form action="/logout" method="post"><button class="link-button" type="submit">Logout</button></form>

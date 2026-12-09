@@ -1,0 +1,57 @@
+<%- include('partials/header') %>
+<section class="overview-hero">
+  <span class="eyebrow">SECTION 8 · UI/UX COMPARISON</span>
+  <h1>AI Slop vs. Engineered UI/UX</h1>
+  <p>A side-by-side comparison of a clinic appointment workflow before and after engineering for real users.</p>
+</section>
+
+<section class="comparison-grid">
+  <article class="comparison-panel comparison-before">
+    <div class="comparison-heading">
+      <span class="comparison-mark">01</span>
+      <div><span class="comparison-kicker">BEFORE</span><h2>Unstructured appointment handling</h2></div>
+    </div>
+    <div class="mock-paper">
+      <div class="mock-paper-title">Clinic visit notes</div>
+      <div class="mock-paper-line"><span>Name</span><i></i></div>
+      <div class="mock-paper-line"><span>Visit date</span><i></i></div>
+      <div class="mock-paper-line"><span>Time</span><i></i></div>
+      <div class="mock-paper-line"><span>Reason</span><i></i></div>
+      <div class="mock-paper-stamp">STATUS: ???</div>
+    </div>
+    <ul class="comparison-list">
+      <li>Requests can be scattered across paper or messages.</li>
+      <li>No reliable slot-conflict check or shared queue view.</li>
+      <li>Status and patient details need manual follow-up.</li>
+    </ul>
+  </article>
+
+  <article class="comparison-panel comparison-after">
+    <div class="comparison-heading">
+      <span class="comparison-mark">02</span>
+      <div><span class="comparison-kicker">AFTER</span><h2>Structured, role-aware booking</h2></div>
+    </div>
+    <div class="mock-app">
+      <div class="mock-app-bar"><span></span><span></span><span></span><b>Book clinic appointment</b></div>
+      <div class="mock-app-content">
+        <div class="mock-field"><small>DATE</small><strong>Choose a clinic day</strong></div>
+        <div class="mock-field"><small>AVAILABLE SESSION</small><strong>09:30 · 30 minutes</strong><em>Slot available</em></div>
+        <div class="mock-field"><small>REASON FOR VISIT</small><strong>Describe your concern</strong></div>
+        <div class="mock-submit">Submit appointment request</div>
+        <div class="mock-status"><span>●</span> Pending nurse approval</div>
+      </div>
+    </div>
+    <ul class="comparison-list">
+      <li>Validated date, time, and reason in one booking flow.</li>
+      <li>30-minute conflicts are checked against appointments and walk-ins.</li>
+      <li>Nurse approval creates a queue/calendar entry; completion follows consultation.</li>
+    </ul>
+  </article>
+</section>
+
+<section class="card comparison-outcome">
+  <h2>What changed?</h2>
+  <p>The engineered version makes the next action clear for students and staff, preserves appointment status, and connects scheduling to the clinic queue and consultation workflow.</p>
+  <a class="button" href="/appointments/book">Explore appointment booking</a>
+</section>
+<%- include('partials/footer') %>

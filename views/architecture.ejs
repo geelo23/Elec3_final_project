@@ -1,0 +1,56 @@
+<%- include('partials/header') %>
+<section class="overview-hero">
+  <span class="eyebrow">HOW THE SYSTEM WORKS</span>
+  <h1>School Clinic System Architecture</h1>
+  <p>A role-based web application that connects student and staff workflows to a shared SQLite data store.</p>
+</section>
+
+<section class="architecture-flow" aria-label="System request and data flow">
+  <article class="architecture-layer">
+    <span class="layer-number">01</span>
+    <div>
+      <h2>People and browser</h2>
+      <p>Students, nurses, and physicians use responsive pages rendered in their browser.</p>
+      <div class="architecture-tags"><span>Student</span><span>Nurse</span><span>Physician</span><span>HTML / CSS</span></div>
+    </div>
+  </article>
+  <div class="architecture-connector"><span>HTTPS requests</span><b>↓</b></div>
+  <article class="architecture-layer">
+    <span class="layer-number">02</span>
+    <div>
+      <h2>Express application</h2>
+      <p>Express routes process forms, render EJS pages, and return JSON for the queue endpoint.</p>
+      <div class="architecture-tags"><span>Express.js</span><span>EJS views</span><span>REST routes</span></div>
+    </div>
+  </article>
+  <div class="architecture-connector"><span>Authenticated requests</span><b>↓</b></div>
+  <article class="architecture-layer">
+    <span class="layer-number">03</span>
+    <div>
+      <h2>Security and business rules</h2>
+      <p>Session authentication, role checks, input validation, and 30-minute schedule conflict checks protect clinic workflows.</p>
+      <div class="architecture-tags"><span>Session middleware</span><span>Role access</span><span>bcryptjs</span><span>Helmet</span></div>
+    </div>
+  </article>
+  <div class="architecture-connector"><span>Validated queries</span><b>↓</b></div>
+  <article class="architecture-layer architecture-database">
+    <span class="layer-number">04</span>
+    <div>
+      <h2>SQLite database</h2>
+      <p>Relational tables keep users, student profiles, appointments, queues, consultations, medicine records, and activity history linked.</p>
+      <div class="architecture-tags"><span>users</span><span>students</span><span>appointments</span><span>queue</span><span>consultations</span><span>activity_logs</span></div>
+    </div>
+  </article>
+</section>
+
+<section class="architecture-bottom">
+  <article class="card">
+    <h2>Core workflow</h2>
+    <p>Appointment request → nurse approval → scheduled queue entry → consultation → completed appointment and queue record.</p>
+  </article>
+  <article class="card">
+    <h2>Deployment</h2>
+    <p>Render runs the Node.js service. Configure a persistent disk and <code>DB_PATH</code> to preserve SQLite data across redeployments.</p>
+  </article>
+</section>
+<%- include('partials/footer') %>
