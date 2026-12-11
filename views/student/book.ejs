@@ -1,17 +1,85 @@
 <%- include('../partials/header') %>
-<section class="card narrow">
-  <h1>Book an Appointment</h1>
-  <% if (error) { %><div class="alert error"><%= error %></div><% } %>
-  <form method="post" action="/appointments">
-    <label>Date <input type="date" name="appointmentDate" required></label>
-    <label>Time
-      <select name="appointmentTime" required>
-        <option value="">Select a time</option>
-        <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(t => { %><option><%= t %></option><% }) %>
-      </select>
-    </label>
-    <label>Reason <textarea name="reason" required></textarea></label>
-    <button type="submit">Submit request</button>
+<div class="page-heading booking-heading">
+  <div>
+    <span class="eyebrow">Appointment scheduling</span>
+    <h1>Book an Appointment</h1>
+  </div>
+  <form method="get" action="/appointments/book" class="booking-week-form">
+    <label>Week containing <input type="date" name="date" value="<%= selectedDate %>"></label>
+    <button type="submit">View week</button>
   </form>
+</div>
+<% if (error) { %><div class="alert error"><%= error %></div><% } %>
+
+<section class="card booking-calendar-card">
+  <div class="booking-calendar-toolbar">
+    <div class="booking-calendar-title">
+      <a href="/appointments/book?date=<%= previousDate %>" aria-label="Previous week">‹</a>
+      <strong><%= new Date(`${week[0]}T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) %></strong>
+      <a href="/appointments/book?date=<%= nextDate %>" aria-label="Next week">›</a>
+    </div>
+    <span>Click + on an available time to book</span>
+  </div>
+  <div class="booking-calendar">
+    <% week.forEach(date => {
+      const dateObject = new Date(`${date}T12:00:00`);
+      const dayName = dateObject.toLocaleDateString(undefined, { weekday: 'short' });
+      const dayNumber = dateObject.getDate();
+      const isToday = date === today;
+    %>
+      <section class="booking-day">
+        <header class="booking-day-header <%= isToday ? 'today' : '' %>">
+          <span><%= dayName %></span>
+          <strong><%= dayNumber %></strong>
+        </header>
+        <div class="booking-slots">
+          <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => {
+            const event = events.find(item => item.date === date && item.time === time);
+          %>
+            <div class="booking-slot">
+              <time><%= time %></time>
+              <% if (event) { %>
+                <span class="booking-event">Booked</span>
+              <% } else if (date >= today) { %>
+                <button class="booking-add" type="button" data-date="<%= date %>" data-time="<%= time %>" aria-label="Book <%= date %> at <%= time %>">+</button>
+              <% } else { %>
+                <span class="booking-past">—</span>
+              <% } %>
+            </div>
+          <% }) %>
+        </div>
+      </section>
+    <% }) %>
+  </div>
 </section>
+
+<dialog id="appointmentDialog" class="appointment-dialog">
+  <form method="post" action="/appointments">
+    <div class="dialog-heading">
+      <div><span class="eyebrow">New appointment</span><h2>Appointment details</h2></div>
+      <button type="button" class="dialog-close" aria-label="Close booking form">×</button>
+    </div>
+    <label>Date <input id="appointmentDate" type="date" name="appointmentDate" required></label>
+    <label>Time <input id="appointmentTime" type="time" name="appointmentTime" readonly required></label>
+    <label>Symptoms / reason <textarea name="reason" required placeholder="Describe your symptoms or reason for visiting"></textarea></label>
+    <button type="submit">Submit appointment request</button>
+  </form>
+</dialog>
+
+<script>
+  const dialog = document.getElementById("appointmentDialog");
+  const dateInput = document.getElementById("appointmentDate");
+  const timeInput = document.getElementById("appointmentTime");
+  document.querySelectorAll(".booking-add").forEach((button) => {
+    button.addEventListener("click", () => {
+      dateInput.value = button.dataset.date;
+      timeInput.value = button.dataset.time;
+      dialog.showModal();
+    });
+  });
+  document.querySelector(".dialog-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+</script>
 <%- include('../partials/footer') %>

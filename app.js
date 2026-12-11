@@ -74,6 +74,70 @@ async function nextQueueNumber(date) {
   return `Q-${String(nextNumber).padStart(3, "0")}`;
 }
 
+function getWeekDates(selectedDate) {
+  const start = new Date(`${selectedDate}T12:00:00`);
+  const dayIndex = start.getDay();
+  start.setDate(start.getDate() - (dayIndex === 0 ? 6 : dayIndex - 1));
+  const week = [];
+  for (let index = 0; index < 7; index++) {
+    const date = new Date(start);
+    date.setDate(date.getDate() + index);
+    week.push(`${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`);
+  }
+  return week;
+}
+
+async function getBookingCalendar(selectedDate) {
+  const week = getWeekDates(selectedDate);
+  const previousDate = new Date(`${week[0]}T12:00:00`);
+  previousDate.setDate(previousDate.getDate() - 7);
+  const nextDate = new Date(`${week[0]}T12:00:00`);
+  nextDate.setDate(nextDate.getDate() + 7);
+  const formatDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  const appointments = await all(`SELECT appointment_date,appointment_time,status
+    FROM appointments
+    WHERE appointment_date>=? AND appointment_date<=?
+      AND status NOT IN ('rejected','cancelled')
+    ORDER BY appointment_date,appointment_time`, [week[0], week[6]]);
+  const walkIns = await all(`SELECT queue_date,scheduled_at,status
+    FROM queue
+    WHERE queue_date>=? AND queue_date<=?
+      AND status NOT IN ('rejected','cancelled','skipped','completed')
+    ORDER BY queue_date,scheduled_at`, [week[0], week[6]]);
+  const events = appointments.map((appointment) => ({
+    date: appointment.appointment_date,
+    time: appointment.appointment_time,
+    status: appointment.status
+  }));
+  walkIns.forEach((walkIn) => {
+    if (walkIn.scheduled_at) {
+      events.push({
+        date: walkIn.queue_date,
+        time: walkIn.scheduled_at.slice(11, 16),
+        status: "walk-in"
+      });
+    }
+  });
+  return {
+    week,
+    events,
+    previousDate: formatDate(previousDate),
+    nextDate: formatDate(nextDate)
+  };
+}
+
+async function renderBookingPage(req, res, error = null, status = 200, selectedDate = getClinicDate()) {
+  const calendar = await getBookingCalendar(selectedDate);
+  res.status(status).render("student/book", {
+    title: "Book Appointment",
+    user: req.session.user,
+    error,
+    selectedDate,
+    today: getClinicDate(),
+    ...calendar
+  });
+}
+
 app.get("/", (req, res) => res.redirect(req.session.user ? "/dashboard" : "/login"));
 
 app.get("/architecture", (req, res) => {
@@ -160,26 +224,30 @@ app.get("/appointments", requireAuth, requireRole("student"), async (req, res, n
   } catch (error) { next(error); }
 });
 
-app.get("/appointments/book", requireAuth, requireRole("student"), (req, res) => {
-  res.render("student/book", { title: "Book Appointment", user: req.session.user, error: null });
+app.get("/appointments/book", requireAuth, requireRole("student"), async (req, res, next) => {
+  try {
+    await renderBookingPage(req, res, null, 200, req.query.date || getClinicDate());
+  } catch (error) { next(error); }
 });
 
 app.post("/appointments", requireAuth, requireRole("student"), async (req, res, next) => {
   try {
     const { appointmentDate, appointmentTime, reason } = req.body;
     if (!appointmentDate || !appointmentTime || !reason || !reason.trim()) {
-      return res.status(400).render("student/book", { title: "Book Appointment", user: req.session.user, error: "Please complete every field." });
+      return await renderBookingPage(req, res, "Please complete every field.", 400, appointmentDate || getClinicDate());
     }
     if (appointmentDate < getClinicDate()) {
-      return res.status(400).render("student/book", { title: "Book Appointment", user: req.session.user, error: "Appointment date cannot be in the past." });
+      return await renderBookingPage(req, res, "Appointment date cannot be in the past.", 400, appointmentDate);
     }
     const student = await findStudentForUser(req.session.user.id);
     if (await hasSessionConflict(appointmentDate, appointmentTime)) {
-      return res.status(409).render("student/book", {
-        title: "Book Appointment",
-        user: req.session.user,
-        error: "That 30-minute session conflicts with an existing appointment or walk-in schedule."
-      });
+      return await renderBookingPage(
+        req,
+        res,
+        "That 30-minute session conflicts with an existing appointment or walk-in schedule.",
+        409,
+        appointmentDate
+      );
     }
     const appointment = await run("INSERT INTO appointments (student_id,appointment_date,appointment_time,reason) VALUES (?,?,?,?)",
       [student.id, appointmentDate, appointmentTime, reason.trim()]);
@@ -187,7 +255,7 @@ app.post("/appointments", requireAuth, requireRole("student"), async (req, res, 
     res.redirect("/appointments");
   } catch (error) {
     if (error.code === "SQLITE_CONSTRAINT") {
-      return res.status(409).render("student/book", { title: "Book Appointment", user: req.session.user, error: "That time conflicts with an existing appointment." });
+      return await renderBookingPage(req, res, "That time conflicts with an existing appointment.", 409, req.body.appointmentDate || getClinicDate());
     }
     next(error);
   }
@@ -433,6 +501,12 @@ app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, 
     const consultations = await get("SELECT COUNT(*) AS count FROM consultations WHERE substr(datetime(consultation_date,'+8 hours'),1,7)=?", [month]);
     const dispensing = await get("SELECT COUNT(*) AS count FROM dispensing_logs WHERE substr(datetime(date_dispensed,'+8 hours'),1,7)=?", [month]);
     const reasons = await all("SELECT reason,COUNT(*) AS count FROM appointments WHERE substr(appointment_date,1,7)=? GROUP BY reason ORDER BY count DESC LIMIT 5", [month]);
+    const medicineStats = await all(`SELECT m.medicine_name AS label,COUNT(*) AS count
+      FROM dispensing_logs d
+      JOIN medicines m ON m.id=d.medicine_id
+      WHERE substr(datetime(d.date_dispensed,'+8 hours'),1,7)=?
+      GROUP BY m.id,m.medicine_name
+      ORDER BY count DESC LIMIT 5`, [month]);
     const dispensingLogs = await all(`SELECT d.*,u.name AS patient_name,m.medicine_name,staff.name AS staff_name
       FROM dispensing_logs d
       JOIN students s ON s.id=d.student_id
@@ -444,7 +518,7 @@ app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, 
     res.render("reports/index", {
       title: "Monthly Reports", user: req.session.user, month,
       stats: { appointments: appointments.count, walkIns: walkIns.count, consultations: consultations.count, dispensing: dispensing.count },
-      reasons, dispensingLogs
+      reasons, medicineStats, dispensingLogs
     });
   } catch (error) { next(error); }
 });

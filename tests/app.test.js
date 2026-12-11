@@ -84,6 +84,14 @@ test("student can book an appointment", async () => {
     course: "BSCS",
     yearLevel: "2"
   });
+  const bookingPage = await agent.get("/appointments/book");
+  expect(bookingPage.status).toBe(200);
+  expect(bookingPage.text).toContain("booking-calendar");
+  expect(bookingPage.text).toContain('class="booking-add"');
+  expect(bookingPage.text).toContain('id="appointmentDialog"');
+  expect(bookingPage.text).toContain('aria-label="Previous week"');
+  expect(bookingPage.text).toContain('aria-label="Next week"');
+
   const appointmentDate = nextClinicDate();
   const response = await agent.post("/appointments").type("form").send({
     appointmentDate,
@@ -190,12 +198,6 @@ test("nurse can access appointment management and record dispensing", async () =
   expect(page.text).toContain("Medicine Dispensing Log");
   expect(page.text).toContain("Q-DISP");
 
-  const reports = await agent.get("/reports");
-  expect(reports.status).toBe(200);
-  expect(reports.text).toContain("analytics-chart");
-  expect(reports.text).toContain("Frequently reported reasons");
-  expect(reports.text).toContain("Headache");
-
   const saved = await agent.post("/dispensing").type("form").send({
     queueId: queue.id,
     symptoms: "Headache",
@@ -205,6 +207,14 @@ test("nurse can access appointment management and record dispensing", async () =
     quantity: "2"
   });
   expect(saved.status).toBe(302);
+
+  const reports = await agent.get("/reports");
+  expect(reports.status).toBe(200);
+  expect(reports.text).toContain("analytics-chart");
+  expect(reports.text).toContain("Frequently reported reasons");
+  expect(reports.text).toContain("Medicine dispensing records");
+  expect(reports.text).toContain("Headache");
+  expect(reports.text).toContain("Test medicine");
 
   const history = await agent.get("/dispensing");
   expect(history.text).toContain("Test medicine");
