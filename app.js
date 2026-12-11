@@ -6,6 +6,7 @@ const path = require("path");
 const { db, run, get, all, initializeDatabase } = require("./config/database");
 const { requireAuth, requireRole } = require("./middleware/auth");
 const { getClinicDate, getClinicMonth } = require("./utils/clinic-date");
+const { getPhilippinesHolidays } = require("./utils/philippines-holidays");
 
 const app = express();
 
@@ -126,14 +127,48 @@ async function getBookingCalendar(selectedDate) {
   };
 }
 
+function getMiniMonth(selectedDate) {
+  const selected = new Date(`${selectedDate}T12:00:00`);
+  const first = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
+  const start = new Date(first);
+  start.setDate(first.getDate() - (first.getDay() === 0 ? 6 : first.getDay() - 1));
+  const days = [];
+  for (let index = 0; index < 42; index++) {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    days.push({
+      date: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`,
+      day: date.getDate(),
+      outside: date.getMonth() !== selected.getMonth()
+    });
+  }
+  return {
+    label: selected.toLocaleDateString(undefined, { month: "long", year: "numeric" }),
+    days
+  };
+}
+
+async function loadHolidays() {
+  try {
+    return { holidays: await getPhilippinesHolidays(), error: null };
+  } catch (error) {
+    console.error("Unable to load Philippine holidays:", error);
+    return { holidays: [], error: "Philippine holidays could not be loaded. Please try again later." };
+  }
+}
+
 async function renderBookingPage(req, res, error = null, status = 200, selectedDate = getClinicDate()) {
   const calendar = await getBookingCalendar(selectedDate);
+  const holidayData = await loadHolidays();
   res.status(status).render("student/book", {
     title: "Book Appointment",
     user: req.session.user,
     error,
     selectedDate,
     today: getClinicDate(),
+    miniMonth: getMiniMonth(selectedDate),
+    holidays: holidayData.holidays,
+    holidayError: holidayData.error,
     ...calendar
   });
 }
@@ -345,9 +380,13 @@ app.get("/calendar", requireAuth, async (req, res, next) => {
         AND q.status NOT IN ('cancelled','skipped','rejected')
       ORDER BY q.queue_date,COALESCE(q.scheduled_at,q.created_at),q.id`,
       [week[0], week[6]]);
+    const holidayData = await loadHolidays();
     res.render("calendar/index", {
       title: "Queue Calendar", user: req.session.user,
-      week, entries, selectedDate: startDate
+      week, entries, selectedDate: startDate,
+      miniMonth: getMiniMonth(startDate),
+      holidays: holidayData.holidays,
+      holidayError: holidayData.error
     });
   } catch (error) { next(error); }
 });

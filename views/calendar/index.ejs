@@ -1,44 +1,72 @@
 <%- include('../partials/header') %>
-<div class="page-heading">
-  <h1>Queue Calendar</h1>
-  <form method="get" action="/calendar">
-    <label>Week containing
-      <input type="date" name="date" value="<%= selectedDate %>">
-    </label>
-    <button type="submit">View week</button>
-  </form>
+<% if (holidayError) { %><div class="alert error"><%= holidayError %></div><% } %>
+<div class="google-calendar-layout">
+  <aside class="google-calendar-sidebar">
+    <div class="google-calendar-brand"><span>11</span><strong>Queue Calendar</strong></div>
+    <section class="mini-calendar">
+      <header><strong><%= miniMonth.label %></strong></header>
+      <div class="mini-calendar-grid mini-calendar-weekdays">
+        <% ['M','T','W','T','F','S','S'].forEach(day => { %><span><%= day %></span><% }) %>
+      </div>
+      <div class="mini-calendar-grid">
+        <% miniMonth.days.forEach(day => { %>
+          <a class="<%= day.outside ? 'outside' : '' %> <%= day.date === selectedDate ? 'today' : '' %>" href="/calendar?date=<%= day.date %>"><%= day.day %></a>
+        <% }) %>
+      </div>
+    </section>
+    <section class="calendar-list">
+      <h2>Calendars</h2>
+      <label><input type="checkbox" checked disabled> Patient queue</label>
+      <label><input type="checkbox" checked disabled> Philippine holidays</label>
+    </section>
+  </aside>
+  <section class="google-calendar-main">
+    <header class="google-calendar-toolbar">
+      <form method="get" action="/calendar">
+        <label>Week containing <input type="date" name="date" value="<%= selectedDate %>"></label>
+        <button type="submit">View week</button>
+      </form>
+      <div class="google-calendar-title">
+        <strong><%= new Date(`${week[0]}T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) %></strong>
+      </div>
+      <span class="google-week-label">Week</span>
+    </header>
+    <div class="google-calendar-grid">
+      <div class="google-time-gutter">
+        <div class="google-all-day-label">UTC+8</div>
+        <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => { %><span><%= time %></span><% }) %>
+      </div>
+      <% week.forEach(date => {
+        const dayEntries = entries.filter(q => q.queue_date === date);
+        const dayName = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
+        const dayNumber = new Date(`${date}T12:00:00`).getDate();
+        const dayHolidays = holidays.filter(holiday => holiday.date === date);
+      %>
+        <section class="google-calendar-day">
+          <header class="<%= date === selectedDate ? 'today' : '' %>">
+            <span><%= dayName %></span><strong><%= dayNumber %></strong>
+          </header>
+          <div class="google-all-day">
+            <% dayHolidays.forEach(holiday => { %><span class="holiday-event"><%= holiday.name %></span><% }) %>
+          </div>
+          <div class="google-day-slots">
+            <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => {
+              const event = dayEntries.find(q => q.scheduled_at && q.scheduled_at.slice(11,16) === time);
+            %>
+              <div class="google-calendar-slot">
+                <% if (event) { %>
+                  <div class="calendar-event">
+                    <strong><%= event.queue_number %></strong>
+                    <span><%= event.name %></span>
+                    <small><%= event.queue_type %></small>
+                  </div>
+                <% } %>
+              </div>
+            <% }) %>
+          </div>
+        </section>
+      <% }) %>
+    </div>
+  </section>
 </div>
-
-<section class="card calendar-card">
-  <div class="calendar-week">
-    <% week.forEach((date, dayIndex) => {
-      const dayEntries = entries.filter(q => q.queue_date === date);
-      const dayName = new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short' });
-      const dayNumber = new Date(`${date}T12:00:00`).getDate();
-    %>
-      <section class="calendar-day">
-        <div class="calendar-day-header">
-          <strong><%= dayName %></strong>
-          <span><%= dayNumber %></span>
-        </div>
-        <div class="calendar-events">
-          <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => {
-            const event = dayEntries.find(q => q.scheduled_at && q.scheduled_at.slice(11,16) === time);
-          %>
-            <div class="calendar-slot">
-              <time><%= time %></time>
-              <% if (event) { %>
-                <div class="calendar-event">
-                  <strong><%= event.queue_number %></strong>
-                  <span><%= event.name %></span>
-                  <small><%= event.queue_type %></small>
-                </div>
-              <% } %>
-            </div>
-          <% }) %>
-        </div>
-      </section>
-    <% }) %>
-  </div>
-</section>
 <%- include('../partials/footer') %>

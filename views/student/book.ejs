@@ -1,57 +1,81 @@
 <%- include('../partials/header') %>
-<div class="page-heading booking-heading">
-  <div>
-    <span class="eyebrow">Appointment scheduling</span>
-    <h1>Book an Appointment</h1>
-  </div>
-  <form method="get" action="/appointments/book" class="booking-week-form">
-    <label>Week containing <input type="date" name="date" value="<%= selectedDate %>"></label>
-    <button type="submit">View week</button>
-  </form>
-</div>
 <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+<% if (holidayError) { %><div class="alert error"><%= holidayError %></div><% } %>
 
-<section class="card booking-calendar-card">
-  <div class="booking-calendar-toolbar">
-    <div class="booking-calendar-title">
-      <a href="/appointments/book?date=<%= previousDate %>" aria-label="Previous week">‹</a>
-      <strong><%= new Date(`${week[0]}T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) %></strong>
-      <a href="/appointments/book?date=<%= nextDate %>" aria-label="Next week">›</a>
+<div class="google-calendar-layout">
+  <aside class="google-calendar-sidebar">
+    <div class="google-calendar-brand"><span>11</span><strong>Calendar</strong></div>
+    <button class="google-create-button" type="button" data-open-dialog>＋ <span>Create</span></button>
+    <section class="mini-calendar">
+      <header><strong><%= miniMonth.label %></strong></header>
+      <div class="mini-calendar-grid mini-calendar-weekdays">
+        <% ['M','T','W','T','F','S','S'].forEach(day => { %><span><%= day %></span><% }) %>
+      </div>
+      <div class="mini-calendar-grid">
+        <% miniMonth.days.forEach(day => { %>
+          <a class="<%= day.outside ? 'outside' : '' %> <%= day.date === today ? 'today' : '' %>" href="/appointments/book?date=<%= day.date %>"><%= day.day %></a>
+        <% }) %>
+      </div>
+    </section>
+    <section class="calendar-list">
+      <h2>My calendars</h2>
+      <label><input type="checkbox" checked disabled> Appointment bookings</label>
+      <label><input type="checkbox" checked disabled> Philippine holidays</label>
+    </section>
+  </aside>
+
+  <section class="google-calendar-main">
+    <header class="google-calendar-toolbar">
+      <form method="get" action="/appointments/book">
+        <label class="calendar-date-picker">Week containing <input type="date" name="date" value="<%= selectedDate %>"></label>
+        <button type="submit">View week</button>
+      </form>
+      <div class="google-calendar-title">
+        <a href="/appointments/book?date=<%= previousDate %>" aria-label="Previous week">‹</a>
+        <a href="/appointments/book?date=<%= nextDate %>" aria-label="Next week">›</a>
+        <strong><%= new Date(`${week[0]}T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }) %></strong>
+      </div>
+      <span class="google-week-label">Week</span>
+    </header>
+    <div class="google-calendar-grid">
+      <div class="google-time-gutter">
+        <div class="google-all-day-label">UTC+8</div>
+        <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => { %><span><%= time %></span><% }) %>
+      </div>
+      <% week.forEach(date => {
+        const dateObject = new Date(`${date}T12:00:00`);
+        const dayName = dateObject.toLocaleDateString(undefined, { weekday: 'short' });
+        const dayNumber = dateObject.getDate();
+        const dayHolidays = holidays.filter(holiday => holiday.date === date);
+      %>
+        <section class="google-calendar-day">
+          <header class="<%= date === today ? 'today' : '' %>">
+            <span><%= dayName %></span>
+            <strong><%= dayNumber %></strong>
+          </header>
+          <div class="google-all-day">
+            <% dayHolidays.forEach(holiday => { %><span class="holiday-event"><%= holiday.name %></span><% }) %>
+          </div>
+          <div class="google-day-slots">
+            <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => {
+              const event = events.find(item => item.date === date && item.time === time);
+            %>
+              <div class="google-calendar-slot">
+                <% if (event) { %>
+                  <span class="booking-event">Booked</span>
+                <% } else if (date >= today) { %>
+                  <button class="booking-add" type="button" data-date="<%= date %>" data-time="<%= time %>" aria-label="Book <%= date %> at <%= time %>">+</button>
+                <% } else { %>
+                  <span class="booking-past">—</span>
+                <% } %>
+              </div>
+            <% }) %>
+          </div>
+        </section>
+      <% }) %>
     </div>
-    <span>Click + on an available time to book</span>
-  </div>
-  <div class="booking-calendar">
-    <% week.forEach(date => {
-      const dateObject = new Date(`${date}T12:00:00`);
-      const dayName = dateObject.toLocaleDateString(undefined, { weekday: 'short' });
-      const dayNumber = dateObject.getDate();
-      const isToday = date === today;
-    %>
-      <section class="booking-day">
-        <header class="booking-day-header <%= isToday ? 'today' : '' %>">
-          <span><%= dayName %></span>
-          <strong><%= dayNumber %></strong>
-        </header>
-        <div class="booking-slots">
-          <% ['08:00','08:30','09:00','09:30','10:00','10:30','11:00','11:30','13:00','13:30','14:00','14:30','15:00','15:30','16:00','16:30'].forEach(time => {
-            const event = events.find(item => item.date === date && item.time === time);
-          %>
-            <div class="booking-slot">
-              <time><%= time %></time>
-              <% if (event) { %>
-                <span class="booking-event">Booked</span>
-              <% } else if (date >= today) { %>
-                <button class="booking-add" type="button" data-date="<%= date %>" data-time="<%= time %>" aria-label="Book <%= date %> at <%= time %>">+</button>
-              <% } else { %>
-                <span class="booking-past">—</span>
-              <% } %>
-            </div>
-          <% }) %>
-        </div>
-      </section>
-    <% }) %>
-  </div>
-</section>
+  </section>
+</div>
 
 <dialog id="appointmentDialog" class="appointment-dialog">
   <form method="post" action="/appointments">
@@ -70,6 +94,11 @@
   const dialog = document.getElementById("appointmentDialog");
   const dateInput = document.getElementById("appointmentDate");
   const timeInput = document.getElementById("appointmentTime");
+  document.querySelector("[data-open-dialog]").addEventListener("click", () => {
+    dateInput.value = "<%= today %>";
+    timeInput.value = "08:00";
+    dialog.showModal();
+  });
   document.querySelectorAll(".booking-add").forEach((button) => {
     button.addEventListener("click", () => {
       dateInput.value = button.dataset.date;

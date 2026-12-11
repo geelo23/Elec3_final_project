@@ -8,6 +8,7 @@ const request = require("supertest");
 const app = require("../app");
 const { initializeDatabase, db, run, get } = require("../config/database");
 const { getClinicDate } = require("../utils/clinic-date");
+const { parseHolidayIcs } = require("../utils/philippines-holidays");
 
 function nextClinicDate() {
   const [year, month, day] = getClinicDate().split("-").map(Number);
@@ -34,6 +35,18 @@ test("login page is accessible", async () => {
   const response = await request(app).get("/login");
   expect(response.status).toBe(200);
   expect(response.text).toContain("School Clinic Login");
+});
+
+test("Google holiday feed parser reads Philippine holidays", () => {
+  const holidays = parseHolidayIcs([
+    "BEGIN:VCALENDAR",
+    "BEGIN:VEVENT",
+    "DTSTART;VALUE=DATE:20261225",
+    "SUMMARY:Christmas Day",
+    "END:VEVENT",
+    "END:VCALENDAR"
+  ].join("\r\n"));
+  expect(holidays).toEqual([{ date: "2026-12-25", name: "Christmas Day" }]);
 });
 
 test("architecture and UI/UX comparison pages are available", async () => {
@@ -86,7 +99,9 @@ test("student can book an appointment", async () => {
   });
   const bookingPage = await agent.get("/appointments/book");
   expect(bookingPage.status).toBe(200);
-  expect(bookingPage.text).toContain("booking-calendar");
+  expect(bookingPage.text).toContain("google-calendar-layout");
+  expect(bookingPage.text).toContain("Philippine holidays");
+  expect(bookingPage.text).toContain("data-open-dialog");
   expect(bookingPage.text).toContain('class="booking-add"');
   expect(bookingPage.text).toContain('id="appointmentDialog"');
   expect(bookingPage.text).toContain('aria-label="Previous week"');
