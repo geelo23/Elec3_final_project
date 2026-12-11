@@ -9,6 +9,7 @@ const { getClinicDate, getClinicMonth } = require("./utils/clinic-date");
 const { getPhilippinesHolidays } = require("./utils/philippines-holidays");
 
 const app = express();
+const APPOINTMENT_TIMES = ["08:00","08:30","09:00","09:30","10:00","10:30","11:00","11:30","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30"];
 
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "views"));
@@ -36,13 +37,26 @@ function toMinutes(time) {
   return hours * 60 + minutes;
 }
 
-async function hasSessionConflict(date, time, excludeQueueId = null) {
+function isValidDateString(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year &&
+    date.getUTCMonth() === month - 1 &&
+    date.getUTCDate() === day;
+}
+
+async function hasSessionConflict(date, time, excludeQueueId = null, excludeAppointmentId = null) {
   const minutes = toMinutes(time);
   const conditions = [
     "appointment_date=?",
     "status NOT IN ('rejected','cancelled')"
   ];
   const params = [date];
+  if (excludeAppointmentId) {
+    conditions.push("id!=?");
+    params.push(excludeAppointmentId);
+  }
   const appointments = await all(
     `SELECT appointment_time FROM appointments WHERE ${conditions.join(" AND ")}`,
     params
@@ -88,14 +102,14 @@ function getWeekDates(selectedDate) {
   return week;
 }
 
-async function getBookingCalendar(selectedDate) {
+async function getBookingCalendar(selectedDate, studentId = null) {
   const week = getWeekDates(selectedDate);
   const previousDate = new Date(`${week[0]}T12:00:00`);
   previousDate.setDate(previousDate.getDate() - 7);
   const nextDate = new Date(`${week[0]}T12:00:00`);
   nextDate.setDate(nextDate.getDate() + 7);
   const formatDate = (date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-  const appointments = await all(`SELECT appointment_date,appointment_time,status
+  const appointments = await all(`SELECT id,student_id,appointment_date,appointment_time,status
     FROM appointments
     WHERE appointment_date>=? AND appointment_date<=?
       AND status NOT IN ('rejected','cancelled')
@@ -106,9 +120,15 @@ async function getBookingCalendar(selectedDate) {
       AND status NOT IN ('rejected','cancelled','skipped','completed')
     ORDER BY queue_date,scheduled_at`, [week[0], week[6]]);
   const events = appointments.map((appointment) => ({
+    id: appointment.id,
     date: appointment.appointment_date,
     time: appointment.appointment_time,
-    status: appointment.status
+    status: appointment.status,
+    draggable: Boolean(
+      studentId &&
+      appointment.student_id === studentId &&
+      ["pending", "approved"].includes(appointment.status)
+    )
   }));
   walkIns.forEach((walkIn) => {
     if (walkIn.scheduled_at) {
@@ -158,7 +178,8 @@ async function loadHolidays() {
 }
 
 async function renderBookingPage(req, res, error = null, status = 200, selectedDate = getClinicDate()) {
-  const calendar = await getBookingCalendar(selectedDate);
+  const student = await findStudentForUser(req.session.user.id);
+  const calendar = await getBookingCalendar(selectedDate, student.id);
   const holidayData = await loadHolidays();
   res.status(status).render("student/book", {
     title: "Book Appointment",
@@ -294,6 +315,41 @@ app.post("/appointments", requireAuth, requireRole("student"), async (req, res, 
     }
     next(error);
   }
+});
+
+app.post("/appointments/:id/reschedule", requireAuth, requireRole("student"), async (req, res, next) => {
+  try {
+    const { appointmentDate, appointmentTime } = req.body;
+    const student = await findStudentForUser(req.session.user.id);
+    const appointment = await get(
+      "SELECT * FROM appointments WHERE id=? AND student_id=? AND status IN ('pending','approved')",
+      [req.params.id, student.id]
+    );
+    if (!appointment) {
+      return res.status(404).json({ error: "Appointment not found or can no longer be changed." });
+    }
+    if (!isValidDateString(appointmentDate) || !APPOINTMENT_TIMES.includes(appointmentTime) || appointmentDate < getClinicDate()) {
+      return res.status(400).json({ error: "Choose a valid future date and time." });
+    }
+    if (await hasSessionConflict(appointmentDate, appointmentTime, null, appointment.id)) {
+      return res.status(409).json({ error: "That 30-minute session is already booked." });
+    }
+
+    await run(
+      "UPDATE appointments SET appointment_date=?,appointment_time=? WHERE id=?",
+      [appointmentDate, appointmentTime, appointment.id]
+    );
+    await run(
+      "UPDATE queue SET queue_date=?,scheduled_at=? WHERE appointment_id=?",
+      [appointmentDate, `${appointmentDate}T${appointmentTime}:00`, appointment.id]
+    );
+    await logActivity(
+      req.session.user.id,
+      "appointment_rescheduled",
+      `Appointment ${appointment.id} moved to ${appointmentDate} ${appointmentTime}`
+    );
+    res.json({ ok: true, appointmentDate, appointmentTime });
+  } catch (error) { next(error); }
 });
 
 app.post("/appointments/:id/cancel", requireAuth, requireRole("student"), async (req, res, next) => {

@@ -896,6 +896,26 @@ td form button { min-height: 38px; padding: 8px 10px; }
 }
 
 .google-calendar-slot:has(.booking-add):hover { background: #f6fafe; }
+.google-calendar-slot.drop-target {
+  background: #eaf4fb;
+  outline: 2px dashed var(--blue);
+  outline-offset: -4px;
+}
+
+.booking-status {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  min-height: 0;
+  padding: 0 14px;
+  color: var(--green);
+  font-size: .78rem;
+  font-weight: 750;
+  text-align: center;
+}
+
+.booking-status:not(:empty) { min-height: 34px; padding-block: 8px; }
+.booking-status.error { color: var(--red); }
 .booking-add {
   width: 30px;
   min-height: 30px;
@@ -922,6 +942,16 @@ td form button { min-height: 38px; padding: 8px 10px; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.booking-event.draggable-booking {
+  cursor: grab;
+  border-left-color: var(--blue);
+  background: #dceefa;
+  color: #1f5e9d;
+}
+
+.booking-event.draggable-booking:active { cursor: grabbing; }
+.booking-event.dragging { opacity: .45; }
 
 .booking-past { color: #c7d1d8; text-align: center; }
 

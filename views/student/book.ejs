@@ -62,7 +62,10 @@
             %>
               <div class="google-calendar-slot">
                 <% if (event) { %>
-                  <span class="booking-event">Booked</span>
+                  <span class="booking-event <%= event.draggable ? 'draggable-booking' : '' %>"
+                    <% if (event.draggable) { %>draggable="true" data-appointment-id="<%= event.id %>"<% } %>>
+                    <%= event.draggable ? 'My booking' : 'Booked' %>
+                  </span>
                 <% } else if (date >= today) { %>
                   <button class="booking-add" type="button" data-date="<%= date %>" data-time="<%= time %>" aria-label="Book <%= date %> at <%= time %>">+</button>
                 <% } else { %>
@@ -94,6 +97,10 @@
   const dialog = document.getElementById("appointmentDialog");
   const dateInput = document.getElementById("appointmentDate");
   const timeInput = document.getElementById("appointmentTime");
+  const statusMessage = document.createElement("div");
+  statusMessage.className = "booking-status";
+  statusMessage.setAttribute("role", "status");
+  document.querySelector(".google-calendar-main").prepend(statusMessage);
   document.querySelector("[data-open-dialog]").addEventListener("click", () => {
     dateInput.value = "<%= today %>";
     timeInput.value = "08:00";
@@ -104,6 +111,50 @@
       dateInput.value = button.dataset.date;
       timeInput.value = button.dataset.time;
       dialog.showModal();
+    });
+    document.querySelectorAll(".draggable-booking").forEach((booking) => {
+      booking.addEventListener("dragstart", (event) => {
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", booking.dataset.appointmentId);
+        booking.classList.add("dragging");
+      });
+      booking.addEventListener("dragend", () => booking.classList.remove("dragging"));
+    });
+    document.querySelectorAll(".google-calendar-slot").forEach((slot) => {
+      slot.addEventListener("dragover", (event) => {
+        if (slot.querySelector(".booking-add")) {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          slot.classList.add("drop-target");
+        }
+      });
+      slot.addEventListener("dragleave", () => slot.classList.remove("drop-target"));
+      slot.addEventListener("drop", async (event) => {
+        event.preventDefault();
+        slot.classList.remove("drop-target");
+        const appointmentId = event.dataTransfer.getData("text/plain");
+        const targetButton = slot.querySelector(".booking-add");
+        if (!appointmentId || !targetButton) return;
+
+        statusMessage.textContent = "Moving appointment...";
+        try {
+          const response = await fetch(`/appointments/${appointmentId}/reschedule`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              appointmentDate: targetButton.dataset.date,
+              appointmentTime: targetButton.dataset.time
+            })
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error || "Unable to move appointment.");
+          statusMessage.textContent = "Appointment moved.";
+          window.location.reload();
+        } catch (error) {
+          statusMessage.textContent = error.message;
+          statusMessage.classList.add("error");
+        }
+      });
     });
   });
   document.querySelector(".dialog-close").addEventListener("click", () => dialog.close());

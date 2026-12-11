@@ -104,6 +104,7 @@ test("student can book an appointment", async () => {
   expect(bookingPage.text).toContain("data-open-dialog");
   expect(bookingPage.text).toContain('class="booking-add"');
   expect(bookingPage.text).toContain('id="appointmentDialog"');
+  expect(bookingPage.text).toContain("draggable-booking");
   expect(bookingPage.text).toContain('aria-label="Previous week"');
   expect(bookingPage.text).toContain('aria-label="Next week"');
 
@@ -127,6 +128,19 @@ test("student can book an appointment", async () => {
   const sameDayAppointment = await get(`SELECT a.* FROM appointments a
     JOIN students s ON s.id=a.student_id
     WHERE s.student_number=? AND a.appointment_date=?`, ["2026-0002", getClinicDate()]);
+  const reschedule = await agent.post(`/appointments/${appointment.id}/reschedule`).send({
+    appointmentDate: nextClinicDate(),
+    appointmentTime: "10:00"
+  });
+  expect(reschedule.status).toBe(200);
+  expect(reschedule.body.ok).toBe(true);
+  const movedAppointment = await get("SELECT * FROM appointments WHERE id=?", [appointment.id]);
+  expect(movedAppointment.appointment_time).toBe("10:00");
+  const conflict = await agent.post(`/appointments/${appointment.id}/reschedule`).send({
+    appointmentDate: getClinicDate(),
+    appointmentTime: "10:00"
+  });
+  expect(conflict.status).toBe(409);
   const nurse = request.agent(app);
   await nurse.post("/login").type("form").send({
     email: "nurse@school.edu",
