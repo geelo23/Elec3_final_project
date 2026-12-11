@@ -215,6 +215,7 @@ test("nurse can access appointment management and record dispensing", async () =
   expect(reports.text).toContain("Medicine dispensing records");
   expect(reports.text).toContain("Headache");
   expect(reports.text).toContain("Test medicine");
+  expect(reports.text).not.toContain("Open dispensing log");
 
   const history = await agent.get("/dispensing");
   expect(history.text).toContain("Test medicine");

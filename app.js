@@ -507,18 +507,10 @@ app.get("/reports", requireAuth, requireRole("nurse", "physician"), async (req, 
       WHERE substr(datetime(d.date_dispensed,'+8 hours'),1,7)=?
       GROUP BY m.id,m.medicine_name
       ORDER BY count DESC LIMIT 5`, [month]);
-    const dispensingLogs = await all(`SELECT d.*,u.name AS patient_name,m.medicine_name,staff.name AS staff_name
-      FROM dispensing_logs d
-      JOIN students s ON s.id=d.student_id
-      JOIN users u ON u.id=s.user_id
-      JOIN medicines m ON m.id=d.medicine_id
-      JOIN users staff ON staff.id=d.staff_id
-      WHERE substr(datetime(d.date_dispensed,'+8 hours'),1,7)=?
-      ORDER BY d.date_dispensed DESC`, [month]);
     res.render("reports/index", {
       title: "Monthly Reports", user: req.session.user, month,
       stats: { appointments: appointments.count, walkIns: walkIns.count, consultations: consultations.count, dispensing: dispensing.count },
-      reasons, medicineStats, dispensingLogs
+      reasons, medicineStats
     });
   } catch (error) { next(error); }
 });
