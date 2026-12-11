@@ -9,9 +9,40 @@
   <article class="card"><h2>Dispensed records</h2><strong><%= stats.dispensing %></strong></article>
 </div>
 <section class="card">
-  <h2>Frequently reported reasons</h2>
+  <div class="analytics-heading">
+    <div>
+      <span class="eyebrow">Monthly analytics</span>
+      <h2>Frequently reported reasons</h2>
+    </div>
+    <p>Reason frequency for <%= month %></p>
+  </div>
   <% if (!reasons.length) { %><p>No appointment reasons recorded for this month.</p><% } else { %>
-  <table><thead><tr><th>Reason</th><th>Count</th></tr></thead><tbody><% reasons.forEach(r => { %><tr><td><%= r.reason %></td><td><%= r.count %></td></tr><% }) %></tbody></table>
+    <% const chartMax = Math.max(...reasons.map(r => r.count), 1); %>
+    <% const chartStep = reasons.length > 1 ? 520 / (reasons.length - 1) : 0; %>
+    <% const chartPoints = reasons.map((r, index) => `${40 + (index * chartStep)},${190 - ((r.count / chartMax) * 150)}`).join(" "); %>
+    <div class="analytics-chart" aria-label="Bar and line chart of frequently reported reasons">
+      <div class="analytics-grid" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+      <svg class="analytics-line" viewBox="0 0 600 220" preserveAspectRatio="none" role="img" aria-label="Reason count trend">
+        <polyline points="<%= chartPoints %>" fill="none" stroke="#17324d" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        <% reasons.forEach((r, index) => { %>
+          <circle cx="<%= 40 + (index * chartStep) %>" cy="<%= 190 - ((r.count / chartMax) * 150) %>" r="11" fill="<%= ['#f97316','#84cc16','#f59e0b','#0ea5e9','#8b5cf6'][index % 5] %>" stroke="#ffffff" stroke-width="5"></circle>
+        <% }) %>
+      </svg>
+      <div class="analytics-bars">
+        <% reasons.forEach((r, index) => { %>
+          <div class="analytics-item">
+            <div class="analytics-value"><%= r.count %></div>
+            <div class="analytics-bar-track">
+              <span class="analytics-bar analytics-color-<%= index % 5 %>" style="height: <%= Math.max(12, (r.count / chartMax) * 100) %>%"></span>
+            </div>
+            <div class="analytics-label" title="<%= r.reason %>"><%= r.reason %></div>
+          </div>
+        <% }) %>
+      </div>
+    </div>
+    <div class="analytics-summary">
+      <% reasons.forEach(r => { %><span><strong><%= r.count %></strong> <%= r.reason %></span><% }) %>
+    </div>
   <% } %>
 </section>
 <section class="card">

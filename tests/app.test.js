@@ -61,6 +61,17 @@ test("student can register and access dashboard", async () => {
   const dashboard = await agent.get("/dashboard");
   expect(dashboard.status).toBe(200);
   expect(dashboard.text).toContain("Welcome, Test Student");
+
+  const student = await get(`SELECT s.id FROM students s
+    JOIN users u ON u.id=s.user_id WHERE u.email=?`, ["student@test.edu"]);
+  await run(`INSERT INTO consultations
+    (student_id,staff_id,symptoms,observations,assessment,medicine)
+    VALUES (?,?,?,?,?,?)`,
+    [student.id, 1, "Headache", "Alert", "Mild headache", "Paracetamol"]);
+  const consultationDashboard = await agent.get("/dashboard");
+  expect(consultationDashboard.text).toContain("medical-record");
+  expect(consultationDashboard.text).toContain("Consultation record");
+  expect(consultationDashboard.text).toContain("Paracetamol");
 });
 
 test("student can book an appointment", async () => {
@@ -165,6 +176,10 @@ test("nurse can access appointment management and record dispensing", async () =
     "INSERT INTO students (user_id,student_number,course,year_level) VALUES (?,?,?,?)",
     [user.id, "DISP-001", "BSIT", "1"]
   );
+  await run(
+    "INSERT INTO appointments (student_id,appointment_date,appointment_time,reason) VALUES (?,?,?,?)",
+    [student.id, getClinicDate(), "11:00", "Headache"]
+  );
   const queue = await run(
     "INSERT INTO queue (student_id,queue_number,queue_type,status,queue_date,reason) VALUES (?,?,?,?,?,?)",
     [student.id, "Q-DISP", "walk-in", "waiting", getClinicDate(), "Test symptoms"]
@@ -174,6 +189,12 @@ test("nurse can access appointment management and record dispensing", async () =
   expect(page.status).toBe(200);
   expect(page.text).toContain("Medicine Dispensing Log");
   expect(page.text).toContain("Q-DISP");
+
+  const reports = await agent.get("/reports");
+  expect(reports.status).toBe(200);
+  expect(reports.text).toContain("analytics-chart");
+  expect(reports.text).toContain("Frequently reported reasons");
+  expect(reports.text).toContain("Headache");
 
   const saved = await agent.post("/dispensing").type("form").send({
     queueId: queue.id,

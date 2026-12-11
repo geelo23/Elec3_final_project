@@ -8,7 +8,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="/dashboard">School Clinic</a>
+    <a class="brand" href="/dashboard">
+      <svg class="brand-mark" viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M18 6h12v12h12v12H30v12H18V30H6V18h12V6Z" fill="currentColor"></path>
+        <path d="M24 10v28M10 24h28" fill="none" stroke="#17324d" stroke-width="3"></path>
+      </svg>
+      <span>School Clinic</span>
+    </a>
     <nav>
       <% if (user) { %>
         <% if (user.role === 'student') { %>
